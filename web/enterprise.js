@@ -1061,13 +1061,37 @@ function renderVerdict(){
   inner.replaceChildren(Object.assign(document.createElement('p'),{className:'ds-side-empty',textContent:'Loading projects…'}));
   let projects=[];try{projects=(await api('/api/projects')).projects||[];}catch(error){inner.replaceChildren(Object.assign(document.createElement('p'),{className:'ds-side-empty',textContent:'Projects could not be loaded.'}));return;}
   if(!projects.length){inner.replaceChildren(Object.assign(document.createElement('p'),{className:'ds-side-empty',textContent:'No projects yet'}));return;}
-  inner.replaceChildren(...projects.map(project=>{
-   const item=document.createElement('button');item.type='button';item.setAttribute('role','menuitem');item.className='ds-side-subitem';
-   const name=Object.assign(document.createElement('span'),{textContent:project.name}),count=Object.assign(document.createElement('small'),{textContent:String(project.comparisons??0)});
-   item.title=`${project.name} · ${project.comparisons??0} comparisons`;item.append(name,count);
+  // Subprojects sit under their parent, never as projects of their own. A parent shows how many are signed off.
+  const byId=new Map(projects.map(project=>[project.id,project]));
+  const entry=(project,child)=>{
+   const item=document.createElement('button');item.type='button';item.setAttribute('role','menuitem');item.className='ds-side-subitem'+(child?' is-child':'');
+   const subs=project.subprojects||[],done=subs.filter(sub=>sub.status==='signed_off').length;
+   const name=Object.assign(document.createElement('span'),{textContent:project.name}),count=Object.assign(document.createElement('small'),{textContent:subs.length?`${done}/${subs.length}`:String(project.comparisons??0)});
+   item.title=subs.length?`${project.name} · ${done} of ${subs.length} subprojects signed off`:`${project.name} · ${project.comparisons??0} comparisons`;
+   item.append(name,count);
    item.onclick=async()=>{close();try{await goView('projectsPanel');await selectProject(project.id);}catch(error){showError(error);}};
    return item;
-  }));
+  };
+  // A parent's subprojects fold away under it: the name opens the parent, the chevron slides its list open.
+  // Every group starts closed.
+  const items=[];
+  for(const project of projects.filter(project=>!project.parent_id)){
+   const subs=(project.subprojects||[]).filter(sub=>byId.has(sub.id));
+   if(!subs.length){items.push(entry(project,false));continue;}
+   const group=document.createElement('div');group.className='ds-side-group';
+   const head=document.createElement('div');head.className='ds-side-group-row';
+   const caret=document.createElement('button');caret.type='button';caret.className='ds-side-caret';caret.append(lucideNode('chevron-down'));
+   const list=document.createElement('div');list.className='ds-side-children';list.id='sideGroup'+project.id;
+   const listInner=document.createElement('div');listInner.className='ds-side-children-inner';list.append(listInner);
+   for(const sub of subs){const item=entry(byId.get(sub.id),true);item.prepend(Object.assign(document.createElement('i'),{className:'ds-side-dot is-'+sub.status,title:sub.status_label}));listInner.append(item);}
+   caret.setAttribute('aria-controls',list.id);
+   const set=open=>{group.classList.toggle('is-open',open);caret.setAttribute('aria-expanded',String(open));caret.setAttribute('aria-label',`${open?'Hide':'Show'} ${project.name}’s subprojects`);
+    list.inert=!open;};
+   set(false);
+   caret.addEventListener('click',event=>{event.stopPropagation();set(!group.classList.contains('is-open'));});
+   head.append(entry(project,false),caret);group.append(head,list);items.push(group);
+  }
+  inner.replaceChildren(...items);
  }
  let closeTimer=null;
  function close(){
@@ -1578,30 +1602,46 @@ function renderVerdict(){
   const search=Object.assign(document.createElement('input'),{type:'search',placeholder:'Find a project',className:'ds-attach-search'});search.setAttribute('aria-label','Find a project');search.hidden=projects.length<7;
   const list=document.createElement('div');list.className='ds-attach-list';list.setAttribute('role','listbox');list.setAttribute('aria-label','Projects');
   const status=Object.assign(document.createElement('p'),{className:'ds-attach-status'});status.setAttribute('role','status');
-  const nameOf=id=>projects.find(project=>project.id===id)?.name||'';
+  const nameOf=id=>{const project=projects.find(item=>item.id===id),parent=project?.parent_id&&projects.find(item=>item.id===project.parent_id);return project?(parent?`${parent.name} › ${project.name}`:project.name):'';};
   async function attach(projectId,name){
    status.textContent='Saving…';status.dataset.tone='';
    try{
     await api('/api/projects/records',{comparison_id:identity,project_id:projectId||null,status:record.audit_status,note:record.audit_note,reviewer:record.reviewer});
     record.project_id=projectId||null;showLabel(entry,name);
-    for(const option of list.children)option.setAttribute('aria-selected',String(option.dataset.id===record.project_id));
+    for(const option of list.querySelectorAll('.ds-attach-option'))option.setAttribute('aria-selected',String(option.dataset.id===record.project_id));
     status.textContent=projectId?`Filed in ${name}.`:'Removed from project.';status.dataset.tone='success';
     setTimeout(()=>close(entry,true),650);
    }catch(error){status.textContent=error.message;status.dataset.tone='error';}
   }
-  for(const project of projects){
-   const option=document.createElement('button');option.type='button';option.className='ds-attach-option';option.dataset.id=project.id;
+  // A parent only groups: it's a heading, and its subprojects are the choices under it.
+  const byId=new Map(projects.map(project=>[project.id,project]));
+  const option_=(project,parent)=>{
+   const option=document.createElement('button');option.type='button';option.className='ds-attach-option'+(parent?' is-child':'');option.dataset.id=project.id;
+   option.dataset.search=`${parent?.name||''} ${project.name}`.toLowerCase();
    option.setAttribute('role','option');option.setAttribute('aria-selected',String(project.id===record.project_id));
-   const name=Object.assign(document.createElement('span'),{className:'ds-attach-name',textContent:project.name});name.title=project.name;
+   if(parent)option.setAttribute('aria-label',`${parent.name}, ${project.name}`);
+   const name=Object.assign(document.createElement('span'),{className:'ds-attach-name',textContent:project.name});name.title=parent?`${parent.name} › ${project.name}`:project.name;
    option.append(lucideNode('folder'),name,lucideNode('check','ds-attach-check'));
-   option.addEventListener('click',()=>{if(project.id!==record.project_id)attach(project.id,project.name);else close(entry,true);});
+   const label=parent?`${parent.name} › ${project.name}`:project.name;
+   option.addEventListener('click',()=>{if(project.id!==record.project_id)attach(project.id,label);else close(entry,true);});
    list.append(option);
+  };
+  for(const project of projects.filter(project=>!project.parent_id)){
+   const subs=(project.subprojects||[]).filter(sub=>byId.has(sub.id));
+   if(!subs.length){option_(project,null);continue;}
+   const group=document.createElement('div');group.className='ds-attach-group';group.dataset.group=project.id;group.setAttribute('role','presentation');
+   group.append(lucideNode('folder-kanban'),Object.assign(document.createElement('span'),{textContent:project.name}));list.append(group);
+   for(const sub of subs)option_(byId.get(sub.id),project);
   }
   const empty=Object.assign(document.createElement('p'),{className:'ds-attach-empty',textContent:'No projects yet. Create the first one below.'});empty.hidden=!!projects.length;
-  search.addEventListener('input',()=>{const q=search.value.toLowerCase();for(const option of list.children)option.hidden=!option.textContent.toLowerCase().includes(q);});
+  search.addEventListener('input',()=>{
+   const q=search.value.toLowerCase();
+   for(const option of list.querySelectorAll('.ds-attach-option'))option.hidden=!option.dataset.search.includes(q);
+   for(const group of list.querySelectorAll('.ds-attach-group'))group.hidden=![...list.querySelectorAll('.ds-attach-option')].some(option=>!option.hidden&&option.dataset.search.startsWith((group.textContent||'').toLowerCase()+' '));
+  });
   list.addEventListener('keydown',event=>{
    if(!['ArrowDown','ArrowUp'].includes(event.key))return;event.preventDefault();
-   const options=[...list.children].filter(option=>!option.hidden),index=options.indexOf(document.activeElement);
+   const options=[...list.querySelectorAll('.ds-attach-option')].filter(option=>!option.hidden),index=options.indexOf(document.activeElement);
    options[(index+(event.key==='ArrowDown'?1:-1)+options.length)%options.length]?.focus();
   });
   // New project: created and attached in one step.
@@ -1629,7 +1669,7 @@ function renderVerdict(){
   // Right-aligned under the button, unless that would push it off the left edge of the window.
   entry.popover.classList.toggle('align-left',entry.wrap.getBoundingClientRect().right<Math.min(340,innerWidth-32)+16);
   entry.popover.hidden=false;entry.button.setAttribute('aria-expanded','true');
-  (parts.projects.length?(parts.search.hidden?parts.list.querySelector('[aria-selected=true]')||parts.list.firstElementChild:parts.search):parts.nameInput)?.focus();
+  (parts.projects.length?(parts.search.hidden?parts.list.querySelector('[aria-selected=true]')||parts.list.querySelector('.ds-attach-option'):parts.search):parts.nameInput)?.focus();
  }
  const auditBeforePopover=openProjectAudit;
  openProjectAudit=async function(identity,attach=false){
@@ -1641,6 +1681,8 @@ function renderVerdict(){
  document.addEventListener('pointerdown',event=>{for(const entry of wraps)if(!entry.wrap.contains(event.target))close(entry);});
  document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;for(const entry of wraps)if(!entry.popover.hidden){event.stopPropagation();close(entry,true);}},true);
  setupAttach([...$('results').querySelectorAll('button')].find(button=>/Attach to project/.test(button.textContent)),()=>job?.id);
+ // A comparison joins a project when it starts (Compare files asks), not from its analysis; the results button is hidden.
+ if(wraps[0])wraps[0].wrap.hidden=true;
  setupAttach([...($('jsonResult')?.querySelectorAll('button')||[])].find(button=>/Project & audit/.test(button.textContent)),()=>typeof jsonResult!=='undefined'?jsonResult?.audit_id:null);
  // The results button shows where this comparison is filed.
  async function syncResultsLabel(){
@@ -1648,7 +1690,8 @@ function renderVerdict(){
   try{
    const [recordData,catalog]=await Promise.all([api('/api/projects/records?id='+identity),api('/api/projects')]);
    if(job?.id!==identity)return;const projectId=recordData.records[0]?.project_id;
-   showLabel(entry,(catalog.projects||[]).find(project=>project.id===projectId)?.name||'');
+   const all=catalog.projects||[],chosen=all.find(project=>project.id===projectId),parent=chosen?.parent_id&&all.find(project=>project.id===chosen.parent_id);
+   showLabel(entry,chosen?(parent?`${parent.name} › ${chosen.name}`:chosen.name):'');
   }catch{}
  }
  const renderSummaryBeforeAttach=renderSummary;renderSummary=function(){renderSummaryBeforeAttach();syncResultsLabel();};
@@ -2003,8 +2046,8 @@ loadDiagnostics=async function(){
 // previous run. The timeline lives in the Activity drawer.
 {
  const panelRoot=$('projectsPanel');panelRoot?.classList.add('pj');
- const statusClass={'Unreviewed':'is-unreviewed','In review':'is-review','Approved':'is-approved','Changes requested':'is-changes'};
- const statusOrder=['Approved','In review','Changes requested','Unreviewed'];
+ const statusClass={'Unreviewed':'is-unreviewed','In review':'is-review','Approved':'is-approved'};
+ const statusOrder=['Approved','In review','Unreviewed'];
  // Project times are shown in India Standard Time, whatever the viewer's own time zone.
  const IST={timeZone:'Asia/Kolkata'};
  const shortDate=value=>value?new Date(value*1000).toLocaleDateString(undefined,{...IST,day:'numeric',month:'short'}):'—';
@@ -2138,7 +2181,7 @@ loadDiagnostics=async function(){
   if(message==='Comparison detached')return {kind:'rounds',icon:'package-x',tone:'muted',text:'A comparison was removed from the project'};
   if(message.startsWith('Source files removed'))return {kind:'rounds',icon:'hard-drive',tone:'muted',text:`${name}'s source files were removed; its results are kept`};
   const audit=message.match(/^Audit: ([^·]+?)(?: · (.+))?$/);
-  if(audit){const tone={Approved:'green','Changes requested':'red','In review':'amber'}[audit[1]]||'muted';
+  if(audit){const tone={Approved:'green','In review':'amber'}[audit[1]]||'muted';
    return {kind:'reviews',icon:'clipboard-list',tone,text:`${name} marked ${audit[1].toLowerCase()}${audit[2]?' by '+audit[2]:''}`};}
   const signed=message.match(/^Project signed off( with reasons for remaining mismatches| at 100% match)(?: · (.+))?$/);
   if(signed)return {kind:'signoffs',icon:'badge-check',tone:'green',text:`Signed off${signed[1].includes('100%')?' at 100% match':' with reasons for what still mismatches'}${signed[2]?' by '+signed[2]:''}`};
@@ -2836,6 +2879,15 @@ loadDiagnostics=async function(){
   for(const cell of row.children)cell.setAttribute('role','cell');
   return row;
  }
+ // On the Projects dashboard the app's page heading also carries the description (under "Projects") and the search
+ // and actions (on its right). Leaving the dashboard takes them back out.
+ const pageHeading=()=>document.querySelector('#mainWorkspace > .heading.ds');
+ function clearDashHeading(){document.querySelectorAll('.pr-heading-lede,.pr-heading-tools').forEach(node=>node.remove());pageHeading()?.classList.remove('has-pr-tools');}
+ function dashHeading(lede,tools){
+  const heading=pageHeading(),title=heading?.querySelector('h1');if(!heading||!title)return false;
+  clearDashHeading();lede.classList.add('pr-heading-lede');title.after(lede);
+  tools.classList.add('pr-heading-tools');heading.append(tools);heading.classList.add('has-pr-tools');return true;
+ }
  function renderOverview(){
   activeProject=null;document.body.classList.remove('pr-project-open');
   const dashboard=$('projectDashboard');dashboard.replaceChildren();
@@ -2845,7 +2897,8 @@ loadDiagnostics=async function(){
   // Search sits beside New project, so the list starts right under the status cards.
   const search=el('input','pr-search');search.type='search';search.placeholder='Find a project';search.setAttribute('aria-label','Find a project');search.value=query;
   const tools=el('div','pr-dash-tools');tools.append(search,importButton(),create);
-  head.append(lede,tools);dashboard.append(head);
+  // The page title's row holds the tools, and the description sits under the title: no row of their own.
+  if(!dashHeading(lede,tools)){head.append(lede,tools);dashboard.append(head);}
   if(!projectCatalog.length){
    const empty=el('div','pr-empty');empty.append(el('h3','','Start your first project'),el('p','','Create a project for two files, then compare them in rounds that grow from a few keys to all of them.'));
    const start=projectButton('',()=>createProjectDrawer(),'primary pr-cta');start.append(icon('plus'),document.createTextNode('New project'));
@@ -2929,7 +2982,7 @@ loadDiagnostics=async function(){
   else if(progress.status==='signed_off')buttons.append(button('download','Download sign-off report',()=>{location.href=`/api/projects/${detail.project.id}/signoff/report?token=${encodeURIComponent(token)}`;},true));
   else if(progress.status==='running')buttons.append(expand('activity','Open pipeline',()=>openJob(progress.running[0].id),'is-labelled'));
   else{
-   if(latest)buttons.append(button('badge-check',progress.status==='ready'?'Sign off project':'Sign off with reasons',signOff,false));
+   if(latest){const sign=button('badge-check',progress.status==='ready'?'Sign off project':'Sign off with reasons',signOff,false);sign.classList.add('pr-signoff');buttons.append(sign);}
    buttons.append(button('play',`Start round ${next}`,()=>openRoundDrawer(detail,next),true));
   }
   band.append(buttons);
@@ -2938,49 +2991,51 @@ loadDiagnostics=async function(){
 
  // The journey: each round is a numbered stop placed by keys checked (left to right) and mismatching columns
  // (top to bottom). A dashed line runs from the latest round to the goal: all keys, nothing mismatching.
+ // The journey as a timeline, read left to right from round 1 to the latest. Two panels share the rounds: above, how
+ // many columns mismatch (falling to 0); below, how many keys each round checked (growing to all).
+ const shortKeys=k=>k>=1e6?number(+(k/1e6).toFixed(k%1e6?1:0))+'M':k>=1e4?number(Math.round(k/1e3))+'K':number(k);
  function drawJourney(box,tip,rounds,population){
   box.querySelector('svg')?.remove();const W=box.clientWidth;if(!W||!rounds.length)return;
-  const fill=oneView.matches,all=population||Math.max(10,...rounds.map(r=>r.keys_checked)),L=56,R=Math.min(150,W*.18),T=fill?58:64,B=fill?54:58,H=fill?Math.max(220,box.clientHeight):360;
-  const maxY=Math.max(1,...rounds.map(r=>r.mismatching)),x=keyScale(all,L,W-R),y=c=>T+(1-c/maxY)*(H-T-B);
-  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,height:H,role:'img','aria-label':'Journey: '+rounds.map(r=>`round ${r.n}, ${number(r.keys_checked)} keys, ${plural(r.mismatching,'mismatching column')}`).join('; ')+`. Goal: ${number(all)} keys with no mismatching columns.`});
-  const step=maxY>80?40:maxY>40?20:maxY>12?10:maxY>5?5:1;
-  for(let v=0;v<=maxY;v+=step)svg.append(svgEl('line',{class:v?'pr-grid':'pr-base',x1:L,x2:x(all)+20,y1:y(v),y2:y(v)}),svgEl('text',{x:L-10,y:y(v)+4,'text-anchor':'end'},number(v)));
-  // Key ticks sit below the goal ring (radius 22) so its label never touches it.
-  const tickY=H-B+36;
-  for(const k of [1,10,100,1000,10000,100000,1000000,10000000].filter(k=>x(all)-x(k)>70))svg.append(svgEl('text',{x:x(k),y:tickY,'text-anchor':'middle'},k>=1000000?number(k/1000000)+'M':k>=1000?number(k/1000)+'K':k));
-  svg.append(svgEl('text',{class:'pr-axis',x:L-10,y:T-16},'Mismatching columns'),svgEl('text',{class:'pr-axis',x:(L+x(all))/2,y:H-6,'text-anchor':'middle'},'Keys checked →'));
-  const gx=x(all),gy=y(0),last=rounds.at(-1),reached=last.keys_checked>=all&&!last.mismatching;
-  // The goal is a soft ring centred exactly on its point (all keys, nothing mismatching); the round that reaches
-  // it sits in the middle.
-  svg.append(svgEl('circle',{cx:gx,cy:gy,r:22,fill:'#e8f5ef',stroke:'#bfe3d1','stroke-width':1}),svgEl('text',{class:'pr-val',x:gx,y:tickY,'text-anchor':'middle'},'All '+number(all)));
-  // "Goal" sits to the right of the ring, where no round label goes until a round reaches it.
-  if(!reached)svg.append(svgEl('text',{class:'pr-val',x:gx+28,y:gy-2},'Goal'),svgEl('text',{class:'pr-date',x:gx+28,y:gy+12},'0 mismatches'));
-  svg.append(svgEl('path',{d:rounds.map((r,i)=>`${i?'L':'M'}${x(r.keys_checked)},${y(r.mismatching)}`).join(''),fill:'none',stroke:COLOR.path,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
-  if(!reached){
-   svg.append(svgEl('path',{d:`M${x(last.keys_checked)},${y(last.mismatching)}L${gx},${gy}`,fill:'none',stroke:COLOR.ahead,'stroke-width':2,'stroke-dasharray':'5 5'}));
-   if(gx-x(last.keys_checked)>120)svg.append(svgEl('text',{class:'pr-axis',x:(x(last.keys_checked)+gx)/2+8,y:(y(last.mismatching)+gy)/2-8},'still to go'));
-  }
-  // Once a round reaches the goal its own stop marks it; until then the goal has a target of its own.
-  if(!reached){const goal=svgEl('g',{transform:`translate(${gx-12},${gy-12})`});
-   goal.append(svgEl('circle',{cx:12,cy:12,r:13,fill:COLOR.goal,stroke:'#fff','stroke-width':3}),svgEl('circle',{cx:12,cy:12,r:6,fill:'none',stroke:'#fff','stroke-width':2}),svgEl('circle',{cx:12,cy:12,r:2,fill:'#fff'}));
-   svg.append(goal);}
-  rounds.forEach((round,index)=>{
-   const cx=x(round.keys_checked),cy=y(round.mismatching),atGoal=reached&&index===rounds.length-1,labelLeft=!atGoal&&cx+150>W;
-   svg.append(svgEl('circle',{cx,cy,r:13,fill:round.clean?COLOR.ok:COLOR.bad,stroke:'#fff','stroke-width':3}),svgEl('text',{class:'pr-n',x:cx,y:cy+4,'text-anchor':'middle'},round.n));
-   // The path enters a stop from the upper left and leaves to the lower right, so labels go above-right, or
-   // below-left where the right edge is too close.
-   // Near the bottom there's no room below, so those labels go above-left instead.
-   // Three lines: the result, the keys checked, and the date the round ran. The goal's label clears its ring.
-   const [lx,ly,anchor]=atGoal?[cx+28,cy-30,'start']:labelLeft?[cx-16,cy+56>H-B?cy-54:cy+30,'end']:[cx+16,cy-40,'start'];
-   const [first,second]=atGoal?['Goal reached','Clean on all keys']:[round.clean?'Clean':round.mismatching?plural(round.mismatching,'column'):'Keys missing',plural(round.keys_checked,'key')];
-   const date=roundDay(round);
-   svg.append(svgEl('text',{class:'pr-val',x:lx,y:ly,'text-anchor':anchor},first),svgEl('text',{x:lx,y:ly+14,'text-anchor':anchor},second),svgEl('text',{class:'pr-date',x:lx,y:ly+28,'text-anchor':anchor},date));
-   const hit=svgEl('circle',{cx,cy,r:24,fill:'transparent',tabindex:0,'aria-label':`Round ${round.n}, ${date}: ${plural(round.keys_checked,'key')} checked, ${plural(round.mismatching,'mismatching column')}`+(index?`, ${number(round.fixed)} fixed and ${number(round.new)} new since round ${round.n-1}`:'')});
-   const show=()=>{tip.replaceChildren(el('b','',`Round ${round.n} · ${date}`),...(round.as_of?[el('span','',`Ran on ${day(round.finished||round.created)}`)]:[]),el('span','',`${plural(round.keys_checked,'key')} checked`),el('span','',`${plural(round.mismatching,'column')} ${round.mismatching===1?'mismatches':'mismatch'}`));
-    if(index)tip.append(el('span','',`${number(round.fixed)} fixed and ${number(round.new)} new since round ${round.n-1}`));
+  const fill=oneView.matches,H=fill?Math.max(260,box.clientHeight):380;
+  const all=population||Math.max(...rounds.map(r=>r.keys_checked));
+  const slots=rounds.length,L=64,R=12,T=54,xLabels=34,barH=Math.max(40,Math.min(76,(H-T)*.22));
+  const barsBase=H-xLabels,barsTop=barsBase-barH,topBase=barsTop-46;
+  const gap=(W-L-R)/slots,x=i=>L+gap*(i+.5),compact=gap<64;
+  const maxY=Math.max(1,...rounds.map(r=>r.mismatching)),y=v=>T+(1-v/maxY)*(topBase-T);
+  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,height:H,role:'img','aria-label':'Journey from round 1: '+rounds.map(r=>`round ${r.n} (${roundDay(r)}), ${number(r.keys_checked)} keys, ${plural(r.mismatching,'mismatching column')}`).join('; ')+'.'});
+  // Panel titles sit in the left gutter, with the scale.
+  svg.append(svgEl('text',{class:'pr-axis',x:0,y:T-40},'Mismatching columns'));
+  const step=maxY>80?40:maxY>40?20:maxY>12?10:maxY>5?5:maxY>2?2:1;
+  for(let v=0;v<=maxY;v+=step)svg.append(svgEl('line',{class:v?'pr-grid':'pr-base',x1:L-6,x2:W-R,y1:y(v),y2:y(v)}),svgEl('text',{x:L-12,y:y(v)+4,'text-anchor':'end'},number(v)));
+  svg.append(svgEl('text',{class:'pr-axis',x:L-12,y:barsTop+12,'text-anchor':'end'},'Keys'),svgEl('text',{class:'pr-axis',x:L-12,y:barsTop+26,'text-anchor':'end'},'checked'));
+  svg.append(svgEl('line',{class:'pr-base',x1:L-6,x2:W-R,y1:barsBase,y2:barsBase}));
+  // Hover bands go first, under everything.
+  const bands=svgEl('g');svg.append(bands);
+  const barW=Math.max(8,Math.min(30,gap*.42)),bar=(i,share,cls)=>{const h=Math.max(3,share*barH),bx=x(i)-barW/2,by=barsBase-h,r=Math.min(4,barW/2,h);
+   return svgEl('path',{class:cls,d:`M${bx},${barsBase}V${by+r}Q${bx},${by} ${bx+r},${by}H${bx+barW-r}Q${bx+barW},${by} ${bx+barW},${by+r}V${barsBase}Z`});};
+  svg.append(svgEl('path',{d:rounds.map((r,i)=>`${i?'L':'M'}${x(i)},${y(r.mismatching)}`).join(''),fill:'none',stroke:COLOR.path,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
+  // A value is labelled where it changes, and on the first and last round, so the turning points stand out.
+  const ends=i=>i===0||i===rounds.length-1;
+  const changed=(i,value)=>ends(i)||value(rounds[i])!==value(rounds[i-1]);
+  const columnsLabel=i=>changed(i,r=>r.mismatching),keysLabel=i=>changed(i,r=>Math.min(r.keys_checked,all));
+  const dateLabel=i=>i===0||roundDay(rounds[i])!==roundDay(rounds[i-1]);
+  rounds.forEach((round,i)=>{
+   const cx=x(i),cy=y(round.mismatching),full=round.keys_checked>=all,date=roundDay(round);
+   const band=svgEl('rect',{class:'pr-band-hover',x:cx-gap/2,y:T-8,width:gap,height:barsBase-T+8,rx:6});bands.append(band);
+   svg.append(bar(i,Math.min(1,round.keys_checked/all),full?'pr-bar is-all':'pr-bar'));
+   if(keysLabel(i))svg.append(svgEl('text',{class:'pr-bar-label',x:cx,y:barsBase-Math.max(3,Math.min(1,round.keys_checked/all)*barH)-6,'text-anchor':'middle'},full?'All':shortKeys(round.keys_checked)));
+   svg.append(svgEl('circle',{cx,cy,r:compact?9:11,fill:round.clean?COLOR.ok:COLOR.bad,stroke:'#fff','stroke-width':3}));
+   if(!compact)svg.append(svgEl('text',{class:'pr-n',x:cx,y:cy+4,'text-anchor':'middle'},round.n));
+   if(columnsLabel(i))svg.append(svgEl('text',{class:'pr-val',x:cx,y:cy-18,'text-anchor':'middle'},round.mismatching?number(round.mismatching):'Clean'));
+   svg.append(svgEl('text',{class:'pr-xlabel',x:cx,y:barsBase+16,'text-anchor':'middle'},compact?String(round.n):`Round ${round.n}`));
+   if(dateLabel(i))svg.append(svgEl('text',{class:'pr-date',x:cx,y:barsBase+30,'text-anchor':'middle'},date));
+   // The whole column is the hover and focus target.
+   const hit=svgEl('rect',{x:cx-gap/2,y:T-8,width:gap,height:H-T+8,fill:'transparent',tabindex:0,'aria-label':`Round ${round.n}, ${date}: ${plural(round.keys_checked,'key')} checked, ${plural(round.mismatching,'mismatching column')}`+(i?`, ${number(round.fixed)} fixed and ${number(round.new)} new since round ${round.n-1}`:'')});
+   const show=()=>{band.classList.add('is-on');tip.replaceChildren(el('b','',`Round ${round.n} · ${date}`),...(round.as_of?[el('span','',`Ran on ${day(round.finished||round.created)}`)]:[]),el('span','',`${plural(round.keys_checked,'key')} checked${full?' (all)':all?` of ${number(all)}`:''}`),el('span','',`${plural(round.mismatching,'column')} ${round.mismatching===1?'mismatches':'mismatch'}`));
+    if(i)tip.append(el('span','',`${number(round.fixed)} fixed and ${number(round.new)} new since round ${round.n-1}`));
     if(round.left_only||round.right_only)tip.append(el('span','',`${number(round.left_only)} keys only in File 1, ${number(round.right_only)} only in File 2`));
-    tip.hidden=false;tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,cx+20))+'px';tip.style.top=(cy+18)+'px';};
-   const hide=()=>{tip.hidden=true;};
+    tip.hidden=false;tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,cx+gap/2+4>W-tip.offsetWidth?cx-gap/2-tip.offsetWidth-4:cx+gap/2+4))+'px';tip.style.top=Math.max(0,cy-20)+'px';};
+   const hide=()=>{band.classList.remove('is-on');tip.hidden=true;};
    hit.addEventListener('mouseenter',show);hit.addEventListener('focus',show);hit.addEventListener('mouseleave',hide);hit.addEventListener('blur',hide);svg.append(hit);
   });
   box.prepend(svg);
@@ -2988,8 +3043,8 @@ loadDiagnostics=async function(){
  function journeySection(detail){
   const progress=detail.progress,section=el('section','pr-card pr-journey-card');section.setAttribute('aria-labelledby','prJourneyTitle');
   const head=el('div','pr-card-head'),copy=el('div'),title=el('h3','','The journey so far');title.id='prJourneyTitle';
-  copy.append(title,el('p','pr-sub','Each dot is a round: right means more keys checked, down means fewer columns mismatch. The goal is the bottom-right corner.'));
-  const key=el('ul','pr-key');for(const [cls,label] of [['bad','Round with mismatches'],['ok','Clean round'],['goal','Goal']]){const item=el('li');item.append(el('i','is-'+cls),document.createTextNode(label));key.append(item);}
+  copy.append(title,el('p','pr-sub','Read left to right, from round 1 to the latest: mismatching columns should fall to 0 while the keys checked grow to all of them.'));
+  const key=el('ul','pr-key');for(const [cls,label] of [['bad','Round with mismatches'],['ok','Clean round']]){const item=el('li');item.append(el('i','is-'+cls),document.createTextNode(label));key.append(item);}
   head.append(copy,key);section.append(head);
   const chart=el('div','pr-chart'),tip=el('div','pr-tip');tip.hidden=true;tip.setAttribute('role','status');chart.append(tip);section.append(chart);
   new ResizeObserver(()=>{if(chart.isConnected)drawJourney(chart,tip,progress.rounds.slice(-20),progress.population);}).observe(chart);
@@ -3068,7 +3123,8 @@ loadDiagnostics=async function(){
   });
   [...progress.rounds].reverse().forEach(round=>{
    const previous=progress.rounds[round.n-2],row=el('tr');
-   const number_=el('td');number_.append(el('span','pr-r'+(round.clean?' is-clean':''),String(round.n)));
+   const number_=el('td'),badge=projectButton(String(round.n),()=>openDateDrawer(detail,round),'pr-r pr-r-button'+(round.clean?' is-clean':''));
+   badge.title=`Round ${round.n}: date, position or remove`;badge.setAttribute('aria-label',`Round ${round.n}: change date, position or remove`);number_.append(badge);
    const keys=el('td');keys.append(document.createTextNode(number(round.keys_checked)));
    // The date is the user's date when one was given; either way it opens the date drawer.
    const date=projectButton('',()=>openDateDrawer(detail,round),'pr-date-button'+(round.as_of?' is-set':''));
@@ -3088,6 +3144,7 @@ loadDiagnostics=async function(){
  }
 
  function renderProject(detail){
+  clearDashHeading();
   if(detail.subprojects){renderParent(detail);return;}
   const dashboard=$('projectDashboard');dashboard.replaceChildren();document.body.classList.add('pr-project-open');
   const progress=detail.progress,rounds=progress.rounds,next=rounds.length+progress.running.length+1,latest=rounds.at(-1);
@@ -3109,6 +3166,8 @@ loadDiagnostics=async function(){
   const actions=el('div','pr-actions');
   actions.append(expand('history','Activity',()=>window.pjOpenActivity()),expand('plus','Attach comparison',()=>showProjectCandidates()),
    expand('layout-template',detail.template?'Change template':'Save as template',()=>openTemplateDrawer(detail)),
+   // The project's HTML report at any stage: progress before sign-off, the sign-off report after.
+   ...(rounds.length?[expand('file-text',progress.status==='signed_off'?'Sign-off report':'Project report',()=>projectReport(detail))]:[]),
    // A subproject is exported with its project, from the parent's page.
    ...(parent?[]:[expand('download','Export project',()=>exportProject(detail))]),
    expand('trash-2','Delete project',()=>openDeleteDrawer(detail),'is-danger'));
@@ -3130,6 +3189,7 @@ loadDiagnostics=async function(){
  }
  // A parent project only groups subprojects: how many are signed off, what's left, and each subproject's row.
  function renderParent(detail){
+  clearDashHeading();
   const dashboard=$('projectDashboard');dashboard.replaceChildren();document.body.classList.add('pr-project-open');
   const subs=detail.subprojects||[],done=subs.filter(sub=>sub.status==='signed_off').length,left=subs.length-done;
   const page=el('div','pr-page pr-parent-page');
@@ -3138,7 +3198,9 @@ loadDiagnostics=async function(){
   const feed=el('div','pr-feed');feed.append(el('span','',detail.project.description||`${plural(subs.length,'subproject')}, each compared in its own rounds.`));
   titles.append(name,feed);
   const actions=el('div','pr-actions');
-  actions.append(expand('history','Activity',()=>window.pjOpenActivity()),expand('download','Export project',()=>exportProject(detail)),expand('trash-2','Delete project',()=>openDeleteDrawer(detail),'is-danger'));
+  // Its report covers every subproject, with each subproject's own report inside.
+  actions.append(expand('history','Activity',()=>window.pjOpenActivity()),...(subs.length?[expand('file-text','Project report',()=>projectReport(detail))]:[]),
+   expand('download','Export project',()=>exportProject(detail)),expand('trash-2','Delete project',()=>openDeleteDrawer(detail),'is-danger'));
   head.append(backButton(null),titles,actions);
   const open=sub=>selectProject(sub.id).catch(showError);
   const band=el('section','pr-band pr-parent-band is-'+(subs.length&&!left?'signed_off':'clean'));band.setAttribute('aria-labelledby','prBandTitle');
@@ -3229,22 +3291,60 @@ loadDiagnostics=async function(){
   }
   sync();name.focus();
  };
- // The date shown for a round on the journey: the user's date, or the day it ran when none is given.
+ // One drawer per round, opened from its number or date: its date, its place among the rounds, and removing it.
  function openDateDrawer(detail,round){
-  openProjectDrawer(`Round ${round.n} date`);
-  const body=$('projectDrawerBody'),error=$('projectDrawerError');body.classList.add('pr-drawer','pr-date-drawer');
-  body.append(el('p','pr-sub',`The journey and reports show this date instead of the day round ${round.n} ran (${day(round.finished||round.created)}).`));
-  const wrap=el('div','pr-field'),label=el('label','','Date for this round'),input=el('input');input.type='date';input.id='prRoundDate';input.value=round.as_of||'';label.htmlFor=input.id;wrap.append(label,input);
-  const save=async value=>{
+  const rounds=detail.progress.rounds,signed=detail.progress.signoff?.round_id===round.id;
+  openProjectDrawer(`Round ${round.n}`);
+  const body=$('projectDrawerBody'),error=$('projectDrawerError');body.classList.add('pr-drawer','pr-round-drawer','pr-new-drawer','pr-round-settings');
+  body.append(el('p','pr-sub',`${round.title||'Comparison'} · ran on ${day(round.finished||round.created)}`));
+  const refresh=async next=>{$('projectDrawer').close();projectDetail=next||await api('/api/projects/'+detail.project.id);renderProject(projectDetail);};
+  const step=(n,label,id)=>{const section=el('section','pr-step'),head=el('div','pr-step-head'),title=el(id?'label':'span','',label);if(id)title.htmlFor=id;head.append(el('span','pr-step-n',String(n)),title);section.append(head);return section;};
+  const row=(...children)=>{const line=el('div','pr-template-row');line.append(...children);return line;};
+  // 1. Date.
+  const input=el('input');input.type='date';input.id='prRoundDate';input.value=round.as_of||'';
+  const saveDate=async value=>{
    error.textContent='';
    const record=(await api('/api/projects/records?id='+round.id)).records[0];
    await api('/api/projects/records',{comparison_id:round.id,project_id:detail.project.id,status:record.audit_status,note:record.audit_note,reviewer:record.reviewer,as_of:value||null});
-   $('projectDrawer').close();projectDetail=await api('/api/projects/'+detail.project.id);renderProject(projectDetail);
+   await refresh();
   };
-  const foot=el('div','pr-drawer-foot pr-date-foot');
-  if(round.as_of)foot.append(projectButton('Use the run date',()=>save(null),'pr-ghost'));
-  const go=projectButton('',()=>{if(!input.value){error.textContent='Choose a date, or use the run date.';input.focus();return;}return save(input.value);},'primary pr-cta');go.append(icon('calendar'),document.createTextNode('Save date'));
-  foot.append(go);body.append(wrap,foot);input.focus();
+  const dated=step(1,'Date','prRoundDate');
+  const saveButton=projectButton('',()=>{if(!input.value){error.textContent='Choose a date, or use the run date.';input.focus();return;}return saveDate(input.value);},'pr-ghost');saveButton.append(icon('calendar'),document.createTextNode('Save date'));
+  dated.append(row(input,saveButton),el('p','pr-sub','The journey and reports show this date instead of the day the round ran.'));
+  if(round.as_of)dated.append(projectButton('Use the run date instead',()=>saveDate(null),'pr-link'));
+  body.append(dated);
+  // 2. Position.
+  let n=2;
+  if(rounds.length>1){
+   const place=el('select');place.id='prRoundPlace';
+   for(const other of rounds)place.add(new Option(`Round ${other.n}`,String(other.n)));place.value=String(round.n);
+   const move=projectButton('',async()=>{
+    error.textContent='';const target=Number(place.value);if(target===round.n){error.textContent=`This is already round ${round.n}.`;return;}
+    await refresh(await api(`/api/projects/${detail.project.id}/rounds`,{round_id:round.id,n:target}));
+   },'pr-ghost');move.append(icon('arrow-down-up'),document.createTextNode('Move round'));
+   const placed=step(n++,'Position','prRoundPlace');
+   placed.append(row(place,move),el('p','pr-sub','The other rounds keep their order around it. Changes, fixes and the journey follow the new order.'));
+   body.append(placed);
+  }
+  // 3. Remove from the project.
+  const removal=step(n,'Remove from this project');removal.classList.add('pr-round-remove');
+  const option=el('label','pr-delete-option'),box=el('input');box.type='checkbox';
+  option.append(box,el('span','','Also delete the comparison and its results'));
+  const hint=el('p','pr-sub','');
+  const sync=()=>{hint.textContent=box.checked?'Its cell differences and reports are deleted. This can’t be undone.':'It stays in Job history, no longer in this project.';text.textContent=box.checked?`Delete round ${round.n}`:`Remove round ${round.n}`;};
+  const text=el('span','');
+  const remove=projectButton('',async()=>{
+   error.textContent='';
+   const record=(await api('/api/projects/records?id='+round.id)).records[0];
+   await api('/api/projects/records',{comparison_id:round.id,project_id:null,status:record.audit_status,note:record.audit_note,reviewer:record.reviewer});
+   if(box.checked)await api('/api/jobs/'+round.id,undefined,'DELETE');
+   await refresh();
+  },'pr-danger');remove.append(icon('trash-2'),text);
+  box.addEventListener('change',sync);sync();
+  removal.append(option,hint);
+  if(signed)removal.append(el('p','pr-round-warn','This is the signed-off round. Removing it reopens the project.'));
+  removal.append(row(remove));
+  body.append(removal);
  }
  // The page's height is what's left of the window below its top, so it never scrolls when it fits.
  function fitPage(){
@@ -3319,6 +3419,10 @@ loadDiagnostics=async function(){
 
  // A project travels as a .zip of its data: rounds, results, audit, activity, sign-offs and template. The app that
  // imports it builds the reports from that data with its own templates.
+ function projectReport(detail){
+  const link=document.createElement('a');link.href=`/api/projects/${detail.project.id}/report?token=${encodeURIComponent(token)}`;link.download='';
+  document.body.append(link);link.click();link.remove();
+ }
  function exportProject(detail){
   const link=document.createElement('a');link.href=`/api/projects/${detail.project.id}/export?token=${encodeURIComponent(token)}`;link.download='';
   document.body.append(link);link.click();link.remove();
@@ -3509,7 +3613,76 @@ loadDiagnostics=async function(){
 
  // While a round is being set up, the compare flow says so, and the start request carries the sample and project.
  const banner=el('div','pr-round-banner');banner.setAttribute('role','status');banner.hidden=true;
+ // Before a new comparison: is it part of a project? On its own is the default. A round of a project goes through
+ // that project's Start round drawer, so it gets the project's template, sampling and date.
+ // It's a dialog, asked once per new comparison: answering, Escape or closing it means "on its own".
+ const choice=el('section','ds-project-choice'),choiceDialog=el('dialog','ds-choice-dialog');choiceDialog.setAttribute('aria-labelledby','dsChoiceTitle');
+ const CHOICE_KEY='ds-project-choice';
+ const answered=()=>{try{return sessionStorage.getItem(CHOICE_KEY)==='1';}catch{return false;}};
+ const setAnswered=value=>{try{value?sessionStorage.setItem(CHOICE_KEY,'1'):sessionStorage.removeItem(CHOICE_KEY);}catch{}};
+ let resetChoice=()=>{};
+ {
+  const head=el('div','ds-choice-head'),title=el('strong','','Is this comparison part of a project?');title.id='dsChoiceTitle';
+  const dismiss=el('button','ds-choice-close');dismiss.type='button';dismiss.setAttribute('aria-label','Close: compare on its own');dismiss.append(icon('x'));
+  dismiss.addEventListener('click',()=>{setAnswered(true);choiceDialog.close();});
+  head.append(title,el('span','','A project runs its comparisons as rounds, with its template and settings.'),dismiss);
+  const options=el('div','ds-choice-options');options.setAttribute('role','radiogroup');options.setAttribute('aria-labelledby','dsChoiceTitle');
+  const option=(value,glyph,label,note)=>{const card=el('label','ds-choice-opt'),radio=el('input');radio.type='radio';radio.name='dsProjectChoice';radio.value=value;radio.className='pr-sr-radio';
+   const mark=el('span','ds-choice-icon'),copy=el('span','ds-choice-copy');mark.append(icon(glyph));copy.append(el('b','',label),el('span','',note));
+   card.append(radio,mark,copy);options.append(card);return radio;};
+  const own=option('own','file-diff','On its own','Compare two files once. You can still attach it to a project later.');
+  const round=option('round','folder-kanban','A round of a project','Uses the project’s template, sampling and date.');
+  const picker=el('div','ds-choice-projects');picker.hidden=true;
+  const search=el('input','ds-choice-search');search.type='search';search.placeholder='Find a project';search.setAttribute('aria-label','Find a project');
+  const list=el('div','ds-choice-list');list.setAttribute('role','list');
+  const status=el('p','ds-choice-status');status.setAttribute('role','status');
+  picker.append(search,list,status);
+  choice.append(head,options,picker);
+  let loaded=false;
+  async function fill(){
+   list.replaceChildren(el('p','ds-choice-empty','Loading projects…'));
+   let projects=[];try{projects=(await api('/api/projects')).projects||[];}catch(error){list.replaceChildren(el('p','ds-choice-empty','Projects could not be loaded.'));return;}
+   const byId=new Map(projects.map(project=>[project.id,project])),items=[];
+   const item=(project,parent)=>{
+    const next=(project.rounds||[]).length+1,button=projectButton('',async()=>{
+     status.textContent='Opening '+project.name+'…';
+     try{const detail=await api('/api/projects/'+project.id);status.textContent='';setAnswered(true);choiceDialog.close();openRoundDrawer(detail,detail.progress.rounds.length+detail.progress.running.length+1);}
+     catch(error){status.textContent=error.message;}
+    },'ds-choice-item'+(parent?' is-child':''));
+    button.dataset.search=`${parent?.name||''} ${project.name}`.toLowerCase();
+    button.append(el('span','ds-choice-name',project.name),statusTag(project.status,project.status_label),el('small','',`Round ${next} next`));
+    items.push(button);
+   };
+   for(const project of projects.filter(project=>!project.parent_id)){
+    const subs=(project.subprojects||[]).filter(sub=>byId.has(sub.id));
+    if(!subs.length){item(project,null);continue;}
+    const group=el('div','ds-choice-group');group.dataset.search=project.name.toLowerCase();group.append(icon('folder-kanban'),el('span','',project.name));items.push(group);
+    for(const sub of subs)item(byId.get(sub.id),project);
+   }
+   list.replaceChildren(...(items.length?items:[el('p','ds-choice-empty','No projects yet. Create one in Projects, then come back.')]));
+   search.hidden=projects.length<7;loaded=true;
+  }
+  search.addEventListener('input',()=>{const q=search.value.toLowerCase();
+   for(const button of list.querySelectorAll('.ds-choice-item'))button.hidden=!button.dataset.search.includes(q);
+   for(const group of list.querySelectorAll('.ds-choice-group')){let next=group.nextElementSibling,any=false;while(next?.classList.contains('is-child')){any=any||!next.hidden;next=next.nextElementSibling;}group.hidden=!any;}});
+  const sync=()=>{picker.hidden=!round.checked;choiceDialog.classList.toggle('is-picking',round.checked);if(round.checked&&!loaded)fill();};
+  // On its own needs nothing more: the dialog closes as soon as it's chosen.
+  own.addEventListener('change',()=>{if(own.checked){setAnswered(true);choiceDialog.close();}});
+  round.addEventListener('change',()=>{sync();if(round.checked)(search.hidden?list.querySelector('.ds-choice-item'):search)?.focus();});
+  resetChoice=()=>{own.checked=round.checked=false;search.value='';loaded=false;sync();};
+ }
+ choiceDialog.append(choice);document.body.append(choiceDialog);
+ choiceDialog.addEventListener('cancel',()=>setAnswered(true));
+ // Ask when a new comparison begins: the files page, nothing uploaded yet, no project round set up, not yet answered.
+ // Once a comparison exists, the next new one asks again.
+ function syncChoice(){
+  if(job)setAnswered(false);
+  const ask=currentView==='uploadPanel'&&!job&&!pendingRound()&&!answered()&&!$('projectDrawer')?.open;
+  if(ask&&!choiceDialog.open){resetChoice();choiceDialog.showModal();}
+  else if(!ask&&choiceDialog.open&&(job||pendingRound()||currentView!=='uploadPanel'))choiceDialog.close();
+ }
  function syncBanner(){
+  syncChoice();
   const round=pendingRound();banner.hidden=!round||!['uploadPanel','headersPanel','keysPanel'].includes(currentView);
   if(!round)return;
   const sample=round.sample;
@@ -3517,10 +3690,10 @@ loadDiagnostics=async function(){
   banner.replaceChildren(icon('flag'),el('span','',''),);
   const text=banner.querySelector('span');text.append(el('strong','',`Round ${round.n} of ${round.name}`),document.createTextNode(` · compares ${what}.`+(round.template?` Uses the template ${round.template.name}.`:'')+(round.as_of?` Dated ${asOfDay(round.as_of)}.`:'')));
   useRoundTemplate();
-  const cancel=projectButton('Cancel round',()=>{forgetRoundTemplate(round);try{sessionStorage.removeItem(ROUND_KEY);}catch{}syncBanner();},'pr-link');banner.append(cancel);
+  const cancel=projectButton('Cancel round',()=>{forgetRoundTemplate(round);try{sessionStorage.removeItem(ROUND_KEY);}catch{}setAnswered(false);syncBanner();},'pr-link');banner.append(cancel);
  }
  const flow=$('mainWorkspace');flow?.querySelector('.workspace-topbar')?.after(banner);
- const goViewBeforeRound=goView;goView=async function(...args){const result=await goViewBeforeRound(...args);syncBanner();if(currentView!=='projectsPanel')document.body.classList.remove('pr-project-open');else if(activeProject)fitPage();return result;};
+ const goViewBeforeRound=goView;goView=async function(...args){const result=await goViewBeforeRound(...args);syncBanner();if(currentView!=='projectsPanel')clearDashHeading();if(currentView!=='projectsPanel')document.body.classList.remove('pr-project-open');else if(activeProject)fitPage();return result;};
  const panelBeforeRound=panel;panel=function(...args){const result=panelBeforeRound(...args);syncBanner();return result;};
  startConfiguration=function(){
   const config=configuration(),round=pendingRound();
@@ -3544,4 +3717,89 @@ loadDiagnostics=async function(){
  const apiBeforeRound=api;api=async function(path,...rest){const result=await apiBeforeRound(path,...rest);if(/\/api\/jobs\/[a-f0-9]{32}\/start$/.test(path)&&pendingRound()){try{sessionStorage.removeItem(ROUND_KEY);}catch{}syncBanner();}return result;};
  syncBanner();
  }
+}
+
+// Date fields: the browser's own calendar ignores the app's theme, so every date input becomes a field that opens a
+// calendar drawn here. The input stays (hidden) and keeps its id and YYYY-MM-DD value, so code reading it is unchanged.
+{
+ const UTC={timeZone:'UTC'};
+ const parse=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?new Date(value+'T00:00:00Z'):null;
+ const iso=date=>date.toISOString().slice(0,10);
+ const shown=value=>parse(value)?.toLocaleDateString(undefined,{...UTC,day:'numeric',month:'short',year:'numeric'})||'';
+ const todayIso=()=>{const now=new Date();return iso(new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())));};
+ const weekdays=[...Array(7)].map((_,i)=>new Date(Date.UTC(2024,0,1+i)).toLocaleDateString(undefined,{...UTC,weekday:'short'}).slice(0,2));
+ const native=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+ let openPicker=null;
+ function enhance(input){
+  if(input.dataset.themedDate)return;input.dataset.themedDate='1';
+  const wrap=document.createElement('div');wrap.className='ds-date';input.before(wrap);
+  const field=document.createElement('button');field.type='button';field.className='ds-date-field';field.id=(input.id||'date'+Math.random().toString(36).slice(2))+'Field';
+  field.setAttribute('aria-haspopup','dialog');field.setAttribute('aria-expanded','false');
+  const text=document.createElement('span');field.append(lucideNode('calendar'),text);
+  input.type='hidden';wrap.append(field,input);
+  for(const label of document.querySelectorAll(`label[for="${CSS.escape(input.id)}"]`))label.htmlFor=field.id;
+  const render=()=>{const value=native.get.call(input);text.textContent=shown(value)||'Choose a date';field.classList.toggle('is-empty',!parse(value));};
+  // Setting .value from code updates the field too.
+  Object.defineProperty(input,'value',{configurable:true,get(){return native.get.call(input);},set(value){native.set.call(input,value||'');render();}});
+  render();
+  const commit=value=>{native.set.call(input,value||'');render();input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));};
+  field.addEventListener('click',event=>{event.preventDefault();if(openPicker?.field===field){openPicker.close(true);return;}open(field,wrap,input,commit);});
+ }
+ function open(field,wrap,input,commit){
+  openPicker?.close(false);
+  const selected=parse(input.value),start=selected||parse(todayIso());
+  let month=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),1)),focus=iso(start);
+  const pop=document.createElement('div');pop.className='ds-date-pop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Choose a date');
+  const head=document.createElement('div');head.className='ds-date-head';
+  const title=document.createElement('strong');title.setAttribute('aria-live','polite');
+  const nav=(name,label,delta)=>{const button=document.createElement('button');button.type='button';button.className='ds-date-nav';button.setAttribute('aria-label',label);button.append(lucideNode(name));
+   button.addEventListener('click',()=>{month=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+delta,1));focus=iso(month);draw(false);});return button;};
+  head.append(nav('chevron-left','Previous month',-1),title,nav('chevron-right','Next month',1));
+  const grid=document.createElement('div');grid.className='ds-date-grid';grid.setAttribute('role','grid');
+  const foot=document.createElement('div');foot.className='ds-date-foot';
+  const today=document.createElement('button');today.type='button';today.textContent='Today';today.addEventListener('click',()=>choose(todayIso()));
+  const clear=document.createElement('button');clear.type='button';clear.textContent='Clear';clear.addEventListener('click',()=>choose(''));clear.hidden=!selected;
+  foot.append(today,clear);pop.append(head,grid,foot);wrap.append(pop);
+  field.setAttribute('aria-expanded','true');wrap.classList.add('is-open');
+  function choose(value){commit(value);close(true);}
+  function draw(moveFocus=true){
+   title.textContent=month.toLocaleDateString(undefined,{...UTC,month:'long',year:'numeric'});
+   grid.replaceChildren(...weekdays.map(name=>Object.assign(document.createElement('span'),{className:'ds-date-dow',textContent:name})));
+   const first=(month.getUTCDay()+6)%7,days=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+1,0)).getUTCDate();
+   const now=todayIso(),chosen=input.value;
+   for(let i=0;i<42;i++){
+    const date=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth(),1-first+i)),value=iso(date);
+    if(i>=35&&date.getUTCMonth()!==month.getUTCMonth()&&i-first>=days)break;
+    const day=document.createElement('button');day.type='button';day.className='ds-date-day';day.textContent=String(date.getUTCDate());day.dataset.value=value;
+    day.classList.toggle('is-outside',date.getUTCMonth()!==month.getUTCMonth());day.classList.toggle('is-today',value===now);day.classList.toggle('is-selected',value===chosen);
+    day.setAttribute('aria-label',date.toLocaleDateString(undefined,{...UTC,weekday:'long',day:'numeric',month:'long',year:'numeric'})+(value===now?', today':''));
+    if(value===chosen)day.setAttribute('aria-pressed','true');
+    day.tabIndex=value===focus?0:-1;day.addEventListener('click',()=>choose(value));grid.append(day);
+   }
+   if(!grid.querySelector('[tabindex="0"]'))grid.querySelector('.ds-date-day:not(.is-outside)').tabIndex=0;
+   if(moveFocus)grid.querySelector('[tabindex="0"]').focus();
+  }
+  grid.addEventListener('keydown',event=>{
+   const steps={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};const date=parse(focus);
+   if(event.key in steps)date.setUTCDate(date.getUTCDate()+steps[event.key]);
+   else if(event.key==='PageUp'||event.key==='PageDown')date.setUTCMonth(date.getUTCMonth()+(event.key==='PageUp'?-1:1));
+   else if(event.key==='Home')date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
+   else if(event.key==='End')date.setUTCDate(date.getUTCDate()+6-(date.getUTCDay()+6)%7);
+   else return;
+   event.preventDefault();focus=iso(date);month=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),1));draw();
+  });
+  const outside=event=>{if(!wrap.contains(event.target))close(false);};
+  const escape=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close(true);}};
+  pop.addEventListener('keydown',escape);document.addEventListener('pointerdown',outside,true);
+  function close(refocus){
+   pop.remove();wrap.classList.remove('is-open');field.setAttribute('aria-expanded','false');document.removeEventListener('pointerdown',outside,true);
+   if(openPicker?.field===field)openPicker=null;if(refocus)field.focus();
+  }
+  openPicker={field,close};draw();pop.scrollIntoView({block:'nearest'});
+ }
+ document.querySelectorAll('input[type=date]').forEach(enhance);
+ new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes){
+  if(node.nodeType!==1)continue;
+  if(node.matches('input[type=date]'))enhance(node);else node.querySelectorAll?.('input[type=date]').forEach(enhance);
+ }}).observe(document.body,{childList:true,subtree:true});
 }

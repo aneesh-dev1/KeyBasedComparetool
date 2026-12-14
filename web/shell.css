@@ -37,7 +37,7 @@ body:not(.sidebar-collapsed) #workspaceSidebar #comparisonMenu.is-closing>.ds-me
 .sidebar-collapsed #workspaceSidebar .ds-side-expander,.sidebar-collapsed #workspaceSidebar .ds-side-submenu{display:none}
 #workspaceSidebar .ds-side-submenu{display:grid;grid-template-rows:1fr;margin:2px 0 6px;background:#fff;border:1px solid #d7e3e9;box-shadow:0 5px 16px #071d2c24;animation:ds-menu-open .5s cubic-bezier(.33,1,.68,1)}
 #workspaceSidebar .ds-side-submenu[hidden]{display:none}
-#workspaceSidebar .ds-side-submenu>.ds-menu-inner{max-height:240px;overflow:auto;animation:ds-menu-content-open .5s cubic-bezier(.33,1,.68,1)}
+#workspaceSidebar .ds-side-submenu>.ds-menu-inner{max-height:min(360px,50vh);overflow:auto;animation:ds-menu-content-open .5s cubic-bezier(.33,1,.68,1)}
 #workspaceSidebar .ds-side-subitem{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:40px;padding:10px 14px;border:0;background:transparent;color:#193a50;font:400 12px/1.4 Inter,"Segoe UI",Arial,sans-serif;text-align:left;cursor:pointer}
 #workspaceSidebar .ds-side-subitem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #workspaceSidebar .ds-side-subitem small{flex:none;min-width:20px;padding:2px 6px;border-radius:999px;background:#eef2f4;color:#596c78;font-size:10px;text-align:center}
@@ -2157,10 +2157,194 @@ body.pr-project-open #mainWorkspace>.heading{display:none}
 #projectsPanel.pr .pr-parent-page .pr-sub-list>h3{margin:4px 0 0;font-size:15px}
 #projectsPanel.pr .pr-parent-page .pr-sub-list .pr-list{margin-top:8px}
 /* New project drawer: the round drawer's steps and option cards, with text fields filling each step. */
-#projectDrawer .pr-new-drawer .pr-step :is(input:not([type=radio]),textarea,select){width:100%;box-sizing:border-box}
+#projectDrawer .pr-new-drawer .pr-step :is(input:not([type=radio]):not([type=checkbox]),textarea,select){width:100%;box-sizing:border-box}
 #projectDrawer .pr-new-drawer .pr-step textarea{resize:vertical;min-height:58px}
 #projectDrawer .pr-new-drawer .pr-step[hidden]{display:none}
 #projectDrawer .pr-new-drawer .pr-step .pr-sub{margin:0;font-size:12.5px}
 #projectDrawer .pr-import-subs{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:13px;color:#193a50}
 #projectDrawer .pr-import-subs svg.lucide{flex:none;width:15px;height:15px;margin-top:2px;color:#007b99}
 #projectDrawer .pr-delete-keep[hidden]{display:none}
+/* Sidebar project list: subprojects nest under their parent with a thread line. */
+#workspaceSidebar .ds-side-subitem.is-child{position:relative;min-height:34px;padding:7px 14px 7px 34px;color:#3d5566}
+#workspaceSidebar .ds-side-subitem.is-child::before{content:'';position:absolute;left:21px;top:0;bottom:0;width:1px;background:#d7e3e9}
+#workspaceSidebar .ds-side-subitem.is-child::after{content:'';position:absolute;left:21px;top:50%;width:8px;height:1px;background:#d7e3e9}
+/* Attach popover: a parent is a heading over its subprojects. */
+.ds-attach-group{display:flex;align-items:center;gap:8px;height:30px;padding:0 var(--space-3);color:#5d7180;font-size:12px;font-weight:650}
+.ds-attach-group svg.lucide{width:14px;height:14px;color:#007b99}
+.ds-attach-group[hidden]{display:none}
+.ds-attach-option.is-child{padding-left:28px!important}
+/* A round's number opens its drawer. */
+#projectsPanel.pr .pr-r-button{border:0;padding:0;cursor:pointer;font-family:inherit}
+#projectsPanel.pr .pr-r-button:hover{filter:brightness(1.12)}
+#projectsPanel.pr .pr-r-button:focus-visible{outline:2px solid #00a6ca;outline-offset:2px}
+#projectDrawer .pr-round-settings .pr-round-remove{border-color:#f0cfcb}
+#projectDrawer .pr-round-warn{margin:0;padding:8px 10px;border-radius:8px;background:#fbf3df;color:#7a5b10;font-size:12.5px}
+#projectDrawer .pr-round-settings .pr-link{justify-self:start;border:0;background:none;padding:0;color:#007b99;font-weight:600;font-size:12.5px;cursor:pointer}
+/* Journey timeline: rounds left to right, columns above, keys checked below, then the goal. */
+#projectsPanel.pr .pr-chart .pr-bar{fill:#c3d3dc}
+#projectsPanel.pr .pr-chart .pr-bar.is-all{fill:#5d7a8c}
+#projectsPanel.pr .pr-chart .pr-goal-bar{fill:none;stroke:#8a9ba6;stroke-width:1.5;stroke-dasharray:4 4}
+#projectsPanel.pr .pr-chart .pr-bar-label{fill:var(--pr-muted);font-size:11px;font-weight:600}
+#projectsPanel.pr .pr-chart .pr-xlabel{fill:var(--pr-ink);font-size:11.5px;font-weight:600}
+#projectsPanel.pr .pr-chart .pr-band-hover{fill:transparent}
+#projectsPanel.pr .pr-chart .pr-band-hover.is-on{fill:#f1f6f8}
+#projectsPanel.pr .pr-chart rect[tabindex]:focus-visible{outline:none;stroke:var(--pr-cyan);stroke-width:2}
+/* Sidebar: a parent's subprojects fold under it. The chevron sits in a small rounded square that turns brand
+   yellow, with a navy chevron, when the group is open. */
+#workspaceSidebar .ds-side-group-row{display:flex;align-items:center;gap:6px;padding-right:14px}
+#workspaceSidebar .ds-side-group-row:hover,#workspaceSidebar .ds-side-group-row:focus-within{background:#e9ecef}
+#workspaceSidebar .ds-side-group-row>.ds-side-subitem{flex:1;min-width:0;padding-right:0;background:transparent}
+#workspaceSidebar .ds-side-group-row>.ds-side-subitem:hover,#workspaceSidebar .ds-side-group-row>.ds-side-subitem:focus-visible{background:transparent}
+#workspaceSidebar .ds-side-group-row>.ds-side-subitem:focus-visible span{text-decoration:underline;text-underline-offset:3px}
+#workspaceSidebar .ds-side-caret{display:grid;place-items:center;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:#eef2f4;color:#596c78;cursor:pointer}
+#workspaceSidebar .ds-side-caret svg.lucide{width:14px;height:14px;transition:transform .22s var(--ease-out)}
+#workspaceSidebar .ds-side-caret:hover{background:#dfe8ec;color:#002b40}
+#workspaceSidebar .ds-side-caret:focus-visible{outline:2px solid var(--tu-cyan-400);outline-offset:1px}
+#workspaceSidebar .ds-side-group.is-open .ds-side-caret{background:var(--tu-yellow-400);color:#002b40}
+#workspaceSidebar .ds-side-group.is-open .ds-side-caret:hover{background:#f2cd00}
+#workspaceSidebar .ds-side-group.is-open .ds-side-caret svg.lucide{transform:rotate(180deg)}
+#workspaceSidebar .ds-side-children{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s cubic-bezier(.33,1,.68,1)}
+#workspaceSidebar .ds-side-group.is-open .ds-side-children{grid-template-rows:1fr}
+#workspaceSidebar .ds-side-children-inner{overflow:hidden;min-height:0}
+/* An open group's subprojects sit on a faint panel, so they read as one unit under their parent. */
+#workspaceSidebar .ds-side-group.is-open{background:#f6f9fa;box-shadow:inset 0 1px 0 #edf2f4,inset 0 -1px 0 #edf2f4}
+#workspaceSidebar .ds-side-group.is-open .ds-side-group-row{background:#f6f9fa}
+#workspaceSidebar .ds-side-group.is-open .ds-side-group-row:hover{background:#e9ecef}
+#workspaceSidebar .ds-side-group.is-open .ds-side-children-inner{padding-bottom:4px}
+/* Each subproject branches off the thread; the dot on the branch is its status. */
+#workspaceSidebar .ds-side-subitem.is-child{padding-left:42px;min-height:36px}
+#workspaceSidebar .ds-side-subitem.is-child::before{background:#cfdbe1}
+#workspaceSidebar .ds-side-subitem.is-child::after{width:10px;background:#cfdbe1}
+#workspaceSidebar .ds-side-subitem.is-child:last-child::before{bottom:50%}
+#workspaceSidebar .ds-side-dot{position:absolute;left:29px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#b8c6ce;box-shadow:0 0 0 2px #f6f9fa}
+#workspaceSidebar .ds-side-dot.is-signed_off{background:#2f855a}
+#workspaceSidebar .ds-side-dot.is-fixing{background:#b8433a}
+#workspaceSidebar .ds-side-dot.is-ready{background:#c9951a}
+#workspaceSidebar .ds-side-dot.is-clean{background:#007b99}
+#workspaceSidebar .ds-side-dot.is-running{background:#002b40}
+@media (prefers-reduced-motion:reduce){#workspaceSidebar .ds-side-children,#workspaceSidebar .ds-side-caret svg.lucide{transition:none}}
+/* Date picker in the app's theme: a field like the other inputs, and a calendar under it. */
+.ds-date{position:relative;display:block;min-width:0;flex:1}
+.ds-date .ds-date-field{display:flex;align-items:center;gap:8px;width:100%;height:37px;padding:0 10px;border:1px solid #c8d7df;border-radius:6px;background:#fff;color:#193a50;font:400 14px/1 inherit;text-align:left;cursor:pointer}
+.ds-date .ds-date-field svg.lucide{flex:none;width:16px;height:16px;color:#007b99}
+.ds-date .ds-date-field.is-empty span{color:#8a9ba6}
+.ds-date .ds-date-field:hover{border-color:#9fd7e3}
+.ds-date .ds-date-field:focus-visible,.ds-date.is-open .ds-date-field{outline:0;border-color:#007b99;box-shadow:0 0 0 3px #007b9926}
+.ds-date .ds-date-pop{position:absolute;z-index:30;top:calc(100% + 6px);left:0;width:284px;padding:12px;border:1px solid #d7e3e9;border-radius:12px;background:#fff;box-shadow:0 12px 28px #071d2c29;animation:ds-date-in .18s cubic-bezier(.33,1,.68,1)}
+@keyframes ds-date-in{from{opacity:0;transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.ds-date-pop{animation:none}}
+.ds-date .ds-date-head{display:grid;grid-template-columns:32px 1fr 32px;align-items:center;margin-bottom:8px}
+.ds-date .ds-date-head strong{text-align:center;font-size:13.5px;font-weight:650;color:#002b40}
+.ds-date .ds-date-nav{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:none;color:#596c78;cursor:pointer}
+.ds-date .ds-date-nav svg.lucide{width:16px;height:16px}
+.ds-date .ds-date-nav:hover{background:#eef3f5;color:#002b40}
+.ds-date .ds-date-nav:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+.ds-date .ds-date-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.ds-date .ds-date-dow{display:grid;place-items:center;height:26px;font-size:11.5px;font-weight:600;color:#8a9ba6}
+.ds-date .ds-date-day{position:relative;display:grid;place-items:center;width:34px;height:34px;justify-self:center;border:0;border-radius:50%;background:none;color:#193a50;font:500 13px/1 inherit;font-variant-numeric:tabular-nums;cursor:pointer}
+.ds-date .ds-date-day:hover{background:#e7f5f8;color:#002b40}
+.ds-date .ds-date-day.is-outside{color:#b8c6ce}
+.ds-date .ds-date-day.is-today{box-shadow:inset 0 0 0 1.5px #007b99;color:#007b99;font-weight:650}
+/* The chosen day is a brand-yellow circle with navy numbers. */
+.ds-date .ds-date-day.is-selected{background:#fcd800;color:#002b40;font-weight:700;box-shadow:none}
+.ds-date .ds-date-day.is-selected:hover{background:#f2cd00}
+.ds-date .ds-date-day:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+.ds-date .ds-date-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid #edf2f4}
+.ds-date .ds-date-foot button{padding:4px 6px;border:0;border-radius:6px;background:none;color:#007b99;font:600 12.5px/1 inherit;cursor:pointer}
+.ds-date .ds-date-foot button:hover{background:#e7f5f8}
+.ds-date .ds-date-foot button[hidden]{display:none}
+.ds-date .ds-date-foot button:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+/* Projects dashboard: the page title row also holds the description and the tools, so the cards start right below. */
+#mainWorkspace>.heading.ds.has-pr-tools{align-items:center}
+#mainWorkspace>.heading.ds .pr-heading-lede{margin:2px 0 0;font-size:13px;line-height:1.4;color:#5d7180;max-width:62ch}
+#mainWorkspace>.heading.ds .pr-heading-tools{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none}
+#mainWorkspace>.heading.ds .pr-heading-tools .pr-search{width:220px;height:38px}
+#mainWorkspace>.heading.ds .pr-heading-tools :is(.pr-import,.pr-cta){height:38px}
+#projectsPanel.pr .pr-summary:first-child{margin-top:0}
+@media(max-width:1000px){#mainWorkspace>.heading.ds.has-pr-tools{flex-wrap:wrap}#mainWorkspace>.heading.ds .pr-heading-tools{margin-left:0;width:100%}#mainWorkspace>.heading.ds .pr-heading-tools .pr-search{flex:1}}
+/* The same search and buttons as on the dashboard, now in the page heading. */
+#mainWorkspace>.heading.ds .pr-heading-tools .pr-search{padding:0 12px;border:1px solid #dbe5ea;border-radius:8px;font:inherit;font-size:13px;background:#fff;color:#193a50}
+#mainWorkspace>.heading.ds .pr-heading-tools .pr-search:focus-visible{outline:0;border-color:#007b99;box-shadow:0 0 0 3px #007b9926}
+#mainWorkspace>.heading.ds .pr-heading-tools .pr-cta{display:inline-flex;align-items:center;gap:8px;padding:0 18px;border:0;border-radius:8px;background:var(--tu-yellow-500);color:var(--tu-navy-950);font-size:13px;font-weight:650;white-space:nowrap;cursor:pointer}
+#mainWorkspace>.heading.ds .pr-heading-tools .pr-cta:hover{background:#f0cd00}
+#mainWorkspace>.heading.ds .pr-heading-tools .pr-ghost{display:inline-flex;align-items:center;gap:6px;padding:0 14px;border:1px solid #dbe5ea;border-radius:8px;background:#fff;color:#193a50;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+#mainWorkspace>.heading.ds .pr-heading-tools .pr-ghost:hover{border-color:#9fd7e3;background:#e7f5f8}
+#mainWorkspace>.heading.ds .pr-heading-tools :is(.pr-cta,.pr-ghost) .lucide{width:16px;height:16px}
+#mainWorkspace>.heading.ds .pr-heading-tools :is(.pr-cta,.pr-ghost):focus-visible{outline:2px solid #00a6ca;outline-offset:2px}
+/* Dashboard rhythm: the list sits the cards' own 12px gap below them, not a section's width away. */
+#projectsPanel.pr #projectDashboard:has(>.pr-summary){gap:12px}
+#projectsPanel.pr #projectDashboard>.pr-summary~.pr-list{margin-top:0}
+#projectsPanel.pr #projectDashboard>.pr-showing{margin:0}
+/* Compare files: is this comparison part of a project? Two option cards, then the projects to choose from. */
+.ds-attach[hidden]{display:none!important}
+.ds-project-choice{display:grid;gap:14px;margin:0;padding:22px 24px 24px}
+/* The question is a centred dialog over the files page. */
+.ds-choice-dialog{width:min(620px,calc(100vw - 32px));max-height:min(640px,calc(100vh - 48px));padding:0;border:0;border-radius:16px;background:#fff;color:#193a50;box-shadow:0 24px 60px #071d2c40;overflow:auto}
+.ds-choice-dialog::backdrop{background:#071d2c73}
+.ds-choice-dialog[open]{animation:ds-choice-in .22s cubic-bezier(.33,1,.68,1)}
+@keyframes ds-choice-in{from{opacity:0;transform:translateY(8px) scale(.985)}}
+@media(prefers-reduced-motion:reduce){.ds-choice-dialog[open]{animation:none}}
+.ds-choice-head{position:relative;padding-right:52px}
+.ds-choice-head strong{font-size:17px!important}
+/* The same close button as the app's other dialogs: a bordered square that turns red on hover. */
+.ds-choice-dialog .ds-choice-close{position:absolute;top:-4px;right:-6px;display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--border-default,#d9e3e9);border-radius:var(--radius-md,8px);background:var(--surface-card,#fff);color:var(--text-muted,#596c78);cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
+.ds-choice-dialog .ds-choice-close svg.lucide{width:20px;height:20px;--icon-stroke:2.2}
+.ds-choice-dialog .ds-choice-close:hover{background:color-mix(in srgb,var(--danger,#b8433a) 14%,#fff);border-color:color-mix(in srgb,var(--danger,#b8433a) 40%,#fff);color:#9e2f25}
+.ds-choice-dialog .ds-choice-close:focus-visible{outline:none;box-shadow:var(--focus-ring,0 0 0 3px #00a6ca55)}
+.ds-project-choice[hidden]{display:none}
+.ds-choice-head{display:grid;gap:2px}
+.ds-choice-head strong{font-size:14.5px;font-weight:650;color:#002b40}
+.ds-choice-head span{font-size:12.5px;color:#5d7180}
+.ds-choice-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ds-choice-opt{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:12px;margin:0;padding:12px 14px;border:1px solid #dbe5ea;border-radius:10px;cursor:pointer;font-weight:400}
+.ds-choice-opt:hover{border-color:#9fd7e3}
+.ds-choice-opt:has(input:checked){border-color:#007b99;background:#f1f9fb;box-shadow:inset 0 0 0 1px #007b99}
+.ds-choice-opt:has(input:focus-visible){outline:2px solid #00a6ca;outline-offset:2px}
+.ds-choice-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#eef3f5;color:#5d7180}
+.ds-choice-opt:has(input:checked) .ds-choice-icon{background:#e0f2f6;color:#007b99}
+.ds-choice-icon svg.lucide{width:17px;height:17px}
+.ds-choice-copy{display:grid;gap:2px;min-width:0}
+.ds-choice-copy b{font-size:13.5px;color:#193a50}
+.ds-choice-copy span{font-size:12.5px;color:#5d7180}
+.ds-choice-projects{display:grid;gap:8px}
+.ds-choice-projects[hidden],.ds-choice-search[hidden]{display:none}
+.ds-choice-search{height:36px;padding:0 12px;border:1px solid #dbe5ea;border-radius:8px;font:inherit;font-size:13px}
+.ds-choice-list{display:grid;max-height:260px;overflow:auto;border:1px solid #edf2f4;border-radius:10px}
+.ds-choice-item{display:grid;grid-template-columns:minmax(0,1fr) auto 92px;align-items:center;gap:12px;width:100%;min-height:42px;padding:8px 14px;border:0;border-top:1px solid #edf2f4;border-radius:0;background:#fff;color:#193a50;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.ds-choice-item:first-child{border-top:0}
+.ds-choice-item:hover{background:#f1f9fb}
+.ds-choice-item:focus-visible{outline:2px solid #00a6ca;outline-offset:-2px}
+.ds-choice-item[hidden],.ds-choice-group[hidden]{display:none}
+.ds-choice-item.is-child{padding-left:34px}
+.ds-choice-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ds-choice-item small{font-size:12px;color:#5d7180;text-align:right}
+.ds-choice-item .pr-tag{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:650;border-radius:999px;padding:3px 9px;white-space:nowrap;background:#eef3f5;color:#5d7180}
+.ds-choice-item .pr-tag::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.ds-choice-item .pr-tag.is-fixing{background:#fbeceb;color:#b8433a}
+.ds-choice-item .pr-tag.is-ready{background:#fbf3df;color:#7a5b10}
+.ds-choice-item .pr-tag.is-clean{background:#e7f5f8;color:#007b99}
+.ds-choice-item .pr-tag.is-signed_off{background:#e8f5ef;color:#2f855a}
+.ds-choice-group{display:flex;align-items:center;gap:8px;padding:8px 14px 4px;border-top:1px solid #edf2f4;font-size:12px;font-weight:650;color:#5d7180}
+.ds-choice-group:first-child{border-top:0}
+.ds-choice-group svg.lucide{width:14px;height:14px;color:#007b99}
+.ds-choice-empty,.ds-choice-status{margin:0;padding:10px 14px;font-size:12.5px;color:#5d7180}
+.ds-choice-status:empty{display:none}
+@media(max-width:700px){.ds-choice-options{grid-template-columns:1fr}.ds-choice-item{grid-template-columns:minmax(0,1fr) auto}.ds-choice-item small{display:none}}
+.ds-project-choice .ds-choice-opt{display:grid;grid-template-columns:34px minmax(0,1fr);flex-direction:initial;align-items:center;gap:12px}
+.ds-project-choice .ds-choice-opt .pr-sr-radio{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+/* The app squares off its drawers (".enterprise-ui dialog"); this one is a centred dialog with rounded corners. */
+.enterprise-ui dialog.ds-choice-dialog:not(#rerunDialog){border-radius:16px}
+.enterprise-ui dialog.ds-choice-dialog .ds-choice-close{border-radius:10px}
+/* Hovering an option lights it in brand yellow: a pale yellow card, yellow border and a yellow icon tile. */
+.ds-project-choice .ds-choice-opt{transition:background-color .15s,border-color .15s,box-shadow .15s}
+.ds-project-choice .ds-choice-opt:hover{border-color:var(--tu-yellow-400,#fcd800);background:#fffbe0;box-shadow:inset 0 0 0 1px var(--tu-yellow-400,#fcd800)}
+.ds-project-choice .ds-choice-opt:hover .ds-choice-icon{background:var(--tu-yellow-400,#fcd800);color:#002b40}
+.ds-project-choice .ds-choice-icon{transition:background-color .15s,color .15s}
+@media(prefers-reduced-motion:reduce){.ds-project-choice .ds-choice-opt,.ds-project-choice .ds-choice-icon{transition:none}}
+/* Compare files, when current or open: a yellow icon like the other active items, but its label stays white. */
+.enterprise-ui .sidebar #navNew.active .side-label,.enterprise-ui .sidebar #navNew[aria-expanded=true] .side-label,.enterprise-ui:not(.sidebar-collapsed) .sidebar #navNew.active .side-label{color:#fff}
+/* Rounds table: every column, Result included, starts at its header's left edge. */
+#projectsPanel.pr .pr-rounds th.pr-num,#projectsPanel.pr .pr-rounds td.pr-num{text-align:left}
+/* Sign-off looks like the other secondary buttons, and turns green on hover. */
+#projectsPanel.pr .pr-ghost.pr-signoff:hover{border-color:#2f855a;background:#e8f5ef;color:#1f6b4c}
+#projectsPanel.pr .pr-ghost.pr-signoff:focus-visible{outline:2px solid #2f855a;outline-offset:2px}

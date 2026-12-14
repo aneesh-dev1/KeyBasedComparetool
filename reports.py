@@ -720,53 +720,73 @@ def export_html(report, destination, notify=lambda message: None):
 
 
 def _journey_svg(rounds, population, esc):
-    """The project's journey as a static picture: keys checked (log scale) across, mismatching columns down."""
-    import math
-    from datetime import datetime, timezone
+    """The project's journey as a static timeline, read left to right from round 1 to the latest, like the project
+    page: above, how many columns mismatch in each round; below, how many keys it checked. A value is labelled where it
+    changes, and on the first and last round."""
+    from datetime import datetime
     if not rounds:
         return ''
-    width, height, left, right, top, bottom = 760, 300, 50, 130, 50, 52
-    total = max(population or 0, 10, *(r['keys_checked'] for r in rounds))
+    total = max(population or 0, *(r['keys_checked'] for r in rounds))
     most = max(1, *(r['mismatching'] for r in rounds))
-    x = lambda keys: left + math.log10(max(1, keys)) / math.log10(total) * (width - left - right)
-    y = lambda count: top + (1 - count / most) * (height - top - bottom)
-    out = [f'<svg class="journey" viewBox="0 0 {width} {height}" role="img" aria-label="Journey of the project, round by round">']
-    out.append(f'<line x1="{left}" x2="{x(total) + 20:.1f}" y1="{y(0):.1f}" y2="{y(0):.1f}" stroke="#c9d6dc"/>')
-    out.append(f'<text x="{left - 8}" y="{y(most) + 4:.1f}" text-anchor="end" class="ax">{most:,}</text><text x="{left - 8}" y="{y(0) + 4:.1f}" text-anchor="end" class="ax">0</text>')
-    out.append(f'<text x="{left}" y="{top - 30}" class="ax">Mismatching columns</text><text x="{(left + x(total)) / 2:.1f}" y="{height - 4}" text-anchor="middle" class="ax">Keys checked →</text>')
-    # The goal: a soft ring centred on its point (all keys, nothing mismatching).
-    out.append(f'<circle cx="{x(total):.1f}" cy="{y(0):.1f}" r="20" fill="#e8f5ef" stroke="#bfe3d1"/><text x="{x(total):.1f}" y="{y(0) + 34:.1f}" text-anchor="middle" class="v">All {total:,}</text>')
-    points = ' '.join(f'{x(r["keys_checked"]):.1f},{y(r["mismatching"]):.1f}' for r in rounds)
+    width, left, right, top = 760, 64, 12, 54
+    bar_height, labels = 64, 34
+    height = 330
+    bars_base = height - labels
+    bars_top = bars_base - bar_height
+    top_base = bars_top - 46
+    gap = (width - left - right) / len(rounds)
+    x = lambda i: left + gap * (i + 0.5)
+    y = lambda count: top + (1 - count / most) * (top_base - top)
+    compact = gap < 64
+    day = lambda r: (datetime.strptime(r['as_of'], '%Y-%m-%d') if r.get('as_of') else datetime.fromtimestamp(r.get('finished') or r['created'], IST)).strftime('%d %b')
+    ends = lambda i: i == 0 or i == len(rounds) - 1
+    changed = lambda i, key: ends(i) or key(rounds[i]) != key(rounds[i - 1])
+    out = [f'<svg class="journey" viewBox="0 0 {width} {height}" role="img" aria-label="Journey of the project from round 1 to the latest">']
+    out.append(f'<text x="0" y="{top - 40}" class="ax">Mismatching columns</text>')
+    step = 40 if most > 80 else 20 if most > 40 else 10 if most > 12 else 5 if most > 5 else 2 if most > 2 else 1
+    for value in range(0, most + 1, step):
+        out.append(f'<line x1="{left - 6}" x2="{width - right}" y1="{y(value):.1f}" y2="{y(value):.1f}" stroke="{"#c9d6dc" if value == 0 else "#edf2f4"}"/>'
+                   f'<text x="{left - 12}" y="{y(value) + 4:.1f}" text-anchor="end" class="ax">{value:,}</text>')
+    out.append(f'<text x="{left - 12}" y="{bars_top + 12}" text-anchor="end" class="ax">Keys</text><text x="{left - 12}" y="{bars_top + 26}" text-anchor="end" class="ax">checked</text>')
+    out.append(f'<line x1="{left - 6}" x2="{width - right}" y1="{bars_base}" y2="{bars_base}" stroke="#c9d6dc"/>')
+    points = ' '.join(f'{x(i):.1f},{y(r["mismatching"]):.1f}' for i, r in enumerate(rounds))
     out.append(f'<polyline points="{points}" fill="none" stroke="#193a50" stroke-width="2" stroke-linejoin="round"/>')
-    last = rounds[-1]
-    if last['keys_checked'] < total or last['mismatching']:
-        out.append(f'<line x1="{x(last["keys_checked"]):.1f}" y1="{y(last["mismatching"]):.1f}" x2="{x(total):.1f}" y2="{y(0):.1f}" stroke="#8a9ba6" stroke-width="2" stroke-dasharray="5 5"/>')
-    reached = last['keys_checked'] >= total and last['clean']
-    for r in rounds:
-        cx, cy = x(r['keys_checked']), y(r['mismatching'])
+    bar_width = max(8, min(30, gap * 0.42))
+    for i, r in enumerate(rounds):
+        cx, cy = x(i), y(r['mismatching'])
+        share = min(1, r['keys_checked'] / total) if total else 0
+        h = max(3, share * bar_height)
+        full = bool(total) and r['keys_checked'] >= total
+        out.append(f'<rect x="{cx - bar_width / 2:.1f}" y="{bars_base - h:.1f}" width="{bar_width:.1f}" height="{h:.1f}" rx="3" fill="{"#5d7a8c" if full else "#c3d3dc"}"/>')
+        if changed(i, lambda q: min(q['keys_checked'], total)):
+            keys = 'All' if full else (f'{r["keys_checked"] / 1e6:.1f}M'.replace('.0M', 'M') if r['keys_checked'] >= 1e6 else f'{round(r["keys_checked"] / 1e3):,}K' if r['keys_checked'] >= 1e4 else f'{r["keys_checked"]:,}')
+            out.append(f'<text x="{cx:.1f}" y="{bars_base - h - 6:.1f}" text-anchor="middle" class="ax">{keys}</text>')
         fill = '#007b99' if r['clean'] else '#b8433a'
-        label = 'Goal reached' if reached and r is last else 'Clean' if r['clean'] else f'{r["mismatching"]:,} column' + ('' if r['mismatching'] == 1 else 's')
-        out.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="11" fill="{fill}" stroke="#fff" stroke-width="3"/><text x="{cx:.1f}" y="{cy + 4:.1f}" text-anchor="middle" class="n">{r["n"]}</text>')
-        # Labels go above-right of a stop, or below-left where the right edge is too close.
-        at_goal = reached and r is last
-        near_edge = cx > width - right + 20 and not at_goal
-        lx, ly, anchor = (cx + 26, cy - 28, 'start') if at_goal else (cx - 14, cy - 50 if cy + 50 > height - bottom else cy + 22, 'end') if near_edge else (cx + 14, cy - 36, 'start')
-        # A date the user gave the round is shown as written; otherwise the day it ran (IST).
-        date = datetime.strptime(r['as_of'], '%Y-%m-%d').strftime('%d %b') if r.get('as_of') else datetime.fromtimestamp(r.get('finished') or r['created'], IST).strftime('%d %b')
-        out.append(f'<text x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}" class="v">{esc(label)}</text><text x="{lx:.1f}" y="{ly + 13:.1f}" text-anchor="{anchor}" class="ax">{r["keys_checked"]:,} keys</text>'
-                   f'<text x="{lx:.1f}" y="{ly + 26:.1f}" text-anchor="{anchor}" class="ax">{date}</text>')
+        out.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{9 if compact else 11}" fill="{fill}" stroke="#fff" stroke-width="3"/>')
+        if not compact:
+            out.append(f'<text x="{cx:.1f}" y="{cy + 4:.1f}" text-anchor="middle" class="n">{r["n"]}</text>')
+        if changed(i, lambda q: q['mismatching']):
+            value = 'Clean' if r['clean'] else f"{r['mismatching']:,}"
+            out.append(f'<text x="{cx:.1f}" y="{cy - 18:.1f}" text-anchor="middle" class="v">{value}</text>')
+        out.append(f'<text x="{cx:.1f}" y="{bars_base + 16}" text-anchor="middle" class="v">{r["n"] if compact else "Round " + str(r["n"])}</text>')
+        if i == 0 or day(r) != day(rounds[i - 1]):
+            out.append(f'<text x="{cx:.1f}" y="{bars_base + 30}" text-anchor="middle" class="ax">{esc(day(r))}</text>')
     return ''.join(out) + '</svg>'
 
 
-def project_signoff_html(project, progress, latest, signoff, attachments):
-    """The final project report, built like the comparison report (same masthead, section index, blocks and
-    tables): the verdict and who signed off, the journey, the reasons for any remaining mismatches, every round with
-    its own HTML report attached, and the sign-off details."""
+def project_signoff_html(project, progress, latest, signoff, attachments, notes=None):
+    """The project report, built like the comparison report (same masthead, section index, blocks and tables).
+    Signed off, it's the final record: the verdict and who signed off, the journey, the reasons for any remaining
+    mismatches, every round with its own HTML report attached, and the sign-off details. Without a sign-off
+    (``signoff`` None) it's a progress report: where the project stands, what's left to fix with the latest round's
+    comments (``notes``, as the project page gets them), the journey and every round."""
     from datetime import datetime, timezone
     esc = lambda value: html.escape(str(value))
     rounds, population = progress['rounds'], progress['population']
     last = rounds[-1]
     stamp = lambda value: datetime.fromtimestamp(value, IST)
+    if signoff is None:
+        return _project_progress_html(project, progress, latest, attachments, notes, esc, stamp)
     signed = stamp(signoff['at'])
     clean = signoff['mode'] == 'clean'
     fixed = sum(r['fixed'] for r in rounds)
@@ -815,9 +835,9 @@ def project_signoff_html(project, progress, latest, signoff, attachments):
             + (f'<p>Note<br><strong>{esc(signoff["note"])}</strong></p>' if signoff.get('note') else f'<p>Round signed off<br><strong>Round {last["n"]} · {esc(coverage)}</strong></p>') + '</div></section>')
 
     # Journey: the same picture as the project page.
-    out += ('<section class="block" id="journey"><h2>The journey</h2><p class="lede">Each dot is a round: right means more keys checked, down means fewer columns mismatch. '
-            'The goal is the bottom-right corner: every key checked and nothing mismatching.</p>' + _journey_svg(rounds, population, esc)
-            + '<ul class="bands"><li><span class="dot j-bad"></span>Round with mismatches</li><li><span class="dot j-ok"></span>Clean round</li><li><span class="dot j-goal"></span>Goal</li></ul></section>')
+    out += ('<section class="block" id="journey"><h2>The journey</h2><p class="lede">Read left to right, from round 1 to the latest: mismatching columns should fall to 0 '
+            'while the keys checked grow to all of them.</p>' + _journey_svg(rounds, population, esc)
+            + '<ul class="bands"><li><span class="dot j-bad"></span>Round with mismatches</li><li><span class="dot j-ok"></span>Clean round</li></ul></section>')
 
     # Reasons: like the mismatching-columns table, with the accepted reason in place of review notes.
     if not clean:
@@ -886,7 +906,244 @@ def project_signoff_html(project, progress, latest, signoff, attachments):
     out += ('<section class="block scope-text" id="signoff"><h2>Sign-off</h2><p>A new round in this project reopens it; this report stays as the record of this sign-off.</p>'
             '<dl class="defs">' + ''.join(f'<dt>{label}</dt><dd>{esc(value)}</dd>' for label, value in details) + '</dl></section>')
     out += '</main><footer>TransUnion project sign-off report, generated by the comparison tool.</footer>'
-    out += """<script>
+    return out + PROJECT_SCRIPT.replace('DEFAULT_ROUND', str(default_round))
+
+
+def _project_progress_html(project, progress, latest, attachments, notes, esc, stamp):
+    """A project's progress report, before sign-off: the sign-off report's layout with the project's state in place
+    of the verdict, what's left to fix in place of the reasons, and the latest round marked in place of the signed one."""
+    from datetime import datetime
+    rounds, population = progress['rounds'], progress['population']
+    last, now = rounds[-1], datetime.now(IST)
+    fixed = sum(r['fixed'] for r in rounds)
+    files = [name for name in (last.get('title') or '').split(' ↔ ') if name] or ['File 1', 'File 2']
+    keys = ', '.join(latest.get('key_columns') or [])
+    all_keys = bool(population) and last['keys_checked'] >= population
+    coverage = f'all {population:,} keys' if all_keys else f'{last["keys_checked"]:,}' + (f' of {population:,}' if population else '') + ' keys'
+    how = {'carry': 'Previous round’s keys + random', 'random': 'Random sample', 'files': 'Every key in the files', 'all': 'All keys'}
+    attached = {item['id']: item for item in attachments}
+    plural = lambda count, word: f'{count:,} {word}' + ('' if count == 1 else 's')
+    issues = progress.get('issues') or {}
+    left = [dict(item, fresh=False) for item in (issues.get('still') or {}).get('items', [])] + [dict(item, fresh=True) for item in (issues.get('new') or {}).get('items', [])]
+    left.sort(key=lambda item: -item['cells'])
+    column_notes = (notes or {}).get('columns', {})
+    status = progress['status']
+    label = {'fixing': 'Fixing', 'ready': 'Ready for all keys', 'clean': 'Ready to sign off', 'running': 'Running'}.get(status, progress.get('status_label', ''))
+    outside = last['left_only'] + last['right_only']
+    if status == 'clean':
+        sentence = f'Round {last["n"]} matched every compared value on <strong>{esc(coverage)}</strong>. The project can be signed off.'
+    elif status == 'ready':
+        sentence = f'Round {last["n"]} matched every compared value on <strong>{esc(coverage)}</strong>. Next, check all {population:,} keys.'
+    else:
+        sentence = (f'Round {last["n"]} has <strong>{plural(last["mismatching"], "mismatching column")}</strong>'
+                    + (f' and <strong>{plural(outside, "key")}</strong> in only one file' if outside else '')
+                    + f' on {esc(coverage)}. Fix them in the source, then run round {last["n"] + 1}.')
+
+    out = html_start(f'TransUnion | {project["name"]} progress report')
+    out = out.replace('</style>', PROJECT_STYLE + '</style>', 1)
+    out += ('<h1>Project progress report<time datetime="' + now.isoformat(timespec='seconds') + '">' + esc(project['name']) + ' · as of '
+            + now.strftime('%d %b %Y, %H:%M IST') + '</time></h1><button class="print" type="button" onclick="window.print()">Print or save as PDF</button>'
+            + '<div class="files">' + ''.join(f'<div class="file-source"><span>{name_label}</span><strong>{esc(name)}</strong></div>' for name_label, name in zip(('File 1', 'File 2'), files))
+            + (f'<div class="keys">Matched on <strong>{esc(keys)}</strong></div>' if keys else '') + '</div></div></header>')
+    available = [r for r in rounds if (attached.get(r['id']) or {}).get('content')]
+    sections = [('summary', 'Summary', None), ('journey', 'Journey', len(rounds)), ('left', 'What’s left to fix', len(left)),
+                ('rounds', 'Rounds', len(rounds)), ('round-reports', 'Round reports', len(available)), ('status', 'Status', None)]
+    out += '<nav class="toc" aria-label="Report sections"><ol>' + ''.join(
+        f'<li><a href="#{anchor}">{name}' + (f'<span class="count">{count:,}</span>' if count is not None else '') + '</a></li>' for anchor, name, count in sections) + '</ol></nav>'
+    out += '<main class="page">'
+
+    matched, columns, cells = latest.get('matched_keys') or 0, latest.get('compared_columns') or 0, latest.get('changed_cells') or 0
+    rate = 100 * (1 - cells / (matched * columns)) if matched and columns else None
+    out += ('<section class="block" id="summary"><div class="verdict"><p class="rate">' + percent(rate)
+            + f'<small>Overall cell match in round {last["n"]}, the latest round</small></p><div><span class="state is-{esc(status)}">{esc(label)}</span><p class="verdict-text">{sentence}</p></div></div>')
+    figures = [('Rounds', f'{len(rounds):,}', 'So far'),
+               ('Keys checked', f'{last["keys_checked"]:,}', 'All keys' if all_keys else (f'{100 * last["keys_checked"] / population:.2f}% of {population:,}' if population else 'In the latest round')),
+               ('Mismatching columns', f'{last["mismatching"]:,}', f'In round {last["n"]}'),
+               ('Columns fixed', f'{fixed:,}', 'Over all rounds')]
+    out += '<dl class="figures">' + ''.join(f'<div><dt>{name}</dt><dd>{value}<small>{note}</small></dd></div>' for name, value, note in figures) + '</dl>'
+    out += (f'<div class="sources"><p>Report as of<br><strong>{now.strftime("%d %b %Y, %H:%M IST")}</strong></p>'
+            f'<p>Latest round<br><strong>Round {last["n"]} · {esc(coverage)}</strong></p></div></section>')
+
+    out += ('<section class="block" id="journey"><h2>The journey</h2><p class="lede">Read left to right, from round 1 to the latest: mismatching columns should fall to 0 '
+            'while the keys checked grow to all of them.</p>' + _journey_svg(rounds, population, esc)
+            + '<ul class="bands"><li><span class="dot j-bad"></span>Round with mismatches</li><li><span class="dot j-ok"></span>Clean round</li></ul></section>')
+
+    # What's left to fix: the columns mismatching in the latest round, largest first, with the comments added in its
+    # analysis, as on the project page.
+    out += (f'<section class="block" id="left"><h2>What’s left to fix ({len(left):,})</h2>')
+    if left:
+        largest = max(item['cells'] for item in left) or 1
+        out += (f'<p class="lede">Columns that mismatch in round {last["n"]}, largest first, with the comments added in its analysis.</p>'
+                '<div class="toolbar"><div><h3>Mismatching columns</h3><p>Percentages use ' + f'{matched:,}' + ' matched keys.</p></div>'
+                '<label class="search-label">Find a column <input id="reasonSearch" type="search" placeholder="Column name"></label></div>'
+                '<div class="table-wrap"><table id="reasonTable"><thead><tr><th>Column</th><th class="num">Mismatched cells</th><th class="num">Mismatch %</th><th>Mismatching since</th><th>Comment</th></tr></thead><tbody>')
+        for item in left:
+            share = 100 * item['cells'] / matched if matched else 0
+            note = column_notes.get(item['column']) or {}
+            comment = ''
+            if note.get('note'):
+                comment = f'<span class="note-status">{esc(note["note"].get("status") or "Comment")}</span> {esc(note["note"].get("comment") or "")}'
+            if note.get('cells'):
+                comment += ('<br>' if comment else '') + f'<small class="muted">{plural(note["cells"], "cell comment")}</small>'
+            since = f'New in round {last["n"]}' if item['fresh'] else f'Round {item["since"]}'
+            out += (f'<tr><td>{esc(item["column"])}</td><td class="num">{item["cells"]:,}<span class="share b{band_index(item["cells"], matched) if matched else 3}" data-share="{item["cells"] / largest:.4f}"><i></i></span></td>'
+                    f'<td class="num">{share:.4f}%</td><td>{since}</td><td>{comment or "<span class=muted>—</span>"}</td></tr>')
+        out += '</tbody></table></div>'
+    else:
+        out += f'<p class="lede">No column mismatches in round {last["n"]}.</p>'
+    if outside:
+        out += f'<div class="notice"><h2>Keys in only one file</h2><p>{last["left_only"]:,} keys only in File 1 and {last["right_only"]:,} only in File 2.</p></div>'
+    out += '</section>'
+
+    out += ('<section class="block" id="rounds"><h2>Rounds</h2><p class="lede">Every round so far, oldest first. '
+            'Each round’s full comparison report is included below; select View report to open it.</p><div class="table-wrap"><table><thead><tr>'
+            '<th>Round</th><th>Ran</th><th class="num">Keys checked</th><th>Keys chosen</th><th>Result</th><th>Change</th><th>Report</th></tr></thead><tbody>')
+    for r in rounds:
+        item = attached.get(r['id'])
+        link = (f'<a class="view-report" href="#round-reports" data-round="{r["n"]}">View report</a>'
+                if item and item.get('content') else '<span class="muted">Not available: the comparison’s results were removed</span>')
+        result = ('<span class="ok">Clean</span>' if r['clean'] else f'<span class="bad">{plural(r["mismatching"], "column")}</span>'
+                  + (f'<br><small class="muted">{r["left_only"] + r["right_only"]:,} keys in one file</small>' if r['left_only'] or r['right_only'] else ''))
+        change = '—' if r['n'] == 1 else f'{r["fixed"]:,} fixed · {r["new"]:,} new'
+        ran = stamp(r.get('finished') or r['created'])
+        when = (datetime.strptime(r['as_of'], '%Y-%m-%d').strftime('%d %b %Y') + '<br><small class="muted">ran ' + ran.strftime('%d %b') + '</small>'
+                if r.get('as_of') else ran.strftime('%d %b %Y'))
+        out += (f'<tr><td><span class="round-n{" is-clean" if r["clean"] else ""}">{r["n"]}</span></td><td>{when}</td>'
+                f'<td class="num">{r["keys_checked"]:,}</td><td>{esc(how.get(r["how"], ""))}</td><td>{result}</td><td>{change}</td><td>{link}</td></tr>')
+    out += '</tbody></table></div></section>'
+
+    default_round = 0
+    if available:
+        chips = ''.join(
+            f'<button type="button" class="round-chip" data-round="{r["n"]}" aria-pressed="false"><span class="round-n{" is-clean" if r["clean"] else ""}">{r["n"]}</span>'
+            f'<span><b>Round {r["n"]}</b><small>{r["keys_checked"]:,} keys · ' + ('clean' if r['clean'] else plural(r['mismatching'], 'column')) + '</small></span>'
+            + ('<em>Latest</em>' if r['id'] == last['id'] else '') + '</button>' for r in available)
+        data = json.dumps([dict(n=r['n'], ran=stamp(r.get('finished') or r['created']).strftime('%d %b %Y, %H:%M IST'), keys=f'{r["keys_checked"]:,}',
+                                result='Clean' if r['clean'] else plural(r['mismatching'], 'mismatching column'), how=how.get(r['how'], ''),
+                                html=base64.b64encode(attached[r['id']]['content']).decode()) for r in available])
+        out += (f'<section class="block viewer" id="round-reports"><h2>Round reports ({len(available):,})</h2>'
+                '<p class="lede">The full comparison report of each round, exactly as it was produced. Choose a round; each report has its own sections, search and pattern drawer.</p>'
+                f'<div class="round-switch" role="group" aria-label="Choose a round">{chips}</div>'
+                '<div class="viewer-head"><div><strong id="viewerTitle"></strong><span id="viewerMeta"></span></div>'
+                '<div class="viewer-actions"><button type="button" class="viewer-button" id="viewerOpen">Open in a new tab</button><a class="viewer-button" id="viewerDownload">Download</a></div></div>'
+                '<iframe id="viewerFrame" title="Round comparison report"></iframe>'
+                '<p class="print-note">Round reports are interactive. To print one, open it in a new tab and use its Print button.</p>'
+                f'<script type="application/json" id="roundReportData">{data}</script></section>')
+        default_round = last['n'] if any(r['id'] == last['id'] for r in available) else available[-1]['n']
+
+    details = [('Project', project['name']), ('Description', project.get('description') or '—'), ('Status', label),
+               ('Latest round', f'Round {last["n"]}, {coverage}'), ('Report generated', now.strftime('%d %b %Y, %H:%M IST')),
+               ('Round reports included', f'{len(available):,} of {len(rounds):,} rounds')]
+    out += ('<section class="block scope-text" id="status"><h2>Status</h2><p>This is a progress report: the project isn’t signed off yet. '
+            'Sign it off on the project page for the final report.</p>'
+            '<dl class="defs">' + ''.join(f'<dt>{name}</dt><dd>{esc(value)}</dd>' for name, value in details) + '</dl></section>')
+    out += '</main><footer>TransUnion project progress report, generated by the comparison tool.</footer>'
+    # The same behaviour as the sign-off report: column search, share bars, section index and the round report viewer.
+    return out + PROJECT_SCRIPT.replace('DEFAULT_ROUND', str(default_round))
+
+
+def project_group_html(project, subprojects):
+    """The report of a project that groups subprojects: how many are signed off, a strip with one segment per
+    subproject, a table of where each stands, and each subproject's own report (progress or sign-off, with its round
+    reports) in the same viewer the project reports use for rounds. ``subprojects`` holds, per subproject: name,
+    status, status_label, rounds, keys_checked, population, mismatching, signoff (reviewer/at/mode or None) and its
+    report as HTML bytes (None before round 1)."""
+    from datetime import datetime
+    esc = lambda value: html.escape(str(value))
+    now = datetime.now(IST)
+    plural = lambda count, word: f'{count:,} {word}' + ('' if count == 1 else 's')
+    done = sum(sub['status'] == 'signed_off' for sub in subprojects)
+    left = len(subprojects) - done
+    order = ['signed_off', 'clean', 'ready', 'empty', 'running', 'fixing']
+    words = dict(running='running', fixing='fixing', ready='ready for all keys', clean='ready to sign off', empty='not started')
+    counts = {}
+    for sub in subprojects:
+        if sub['status'] != 'signed_off':
+            counts[sub['status']] = counts.get(sub['status'], 0) + 1
+    remaining = ', '.join(f'{counts[key]:,} {words[key]}' for key in words if counts.get(key))
+    if not subprojects:
+        state, state_class, sentence = 'No subprojects yet', 'is-empty', 'Add a subproject for each pair of files to check.'
+    elif not left:
+        state, state_class, sentence = 'All signed off', 'is-signed_off', f'Every one of the {plural(len(subprojects), "subproject")} is signed off.'
+    else:
+        state, state_class = 'In progress', 'is-fixing' if counts.get('fixing') else 'is-ready'
+        sentence = f'<strong>{done:,} of {plural(len(subprojects), "subproject")}</strong> signed off. {left:,} left: {esc(remaining)}.'
+
+    out = html_start(f'TransUnion | {project["name"]} project report')
+    out = out.replace('</style>', PROJECT_STYLE + '</style>', 1)
+    out += ('<h1>Project report<time datetime="' + now.isoformat(timespec='seconds') + '">' + esc(project['name']) + ' · as of '
+            + now.strftime('%d %b %Y, %H:%M IST') + '</time></h1><button class="print" type="button" onclick="window.print()">Print or save as PDF</button>'
+            + (f'<div class="files"><div class="file-source"><span>About</span><strong>{esc(project.get("description") or "")}</strong></div></div>' if project.get('description') else '')
+            + '</div></header>')
+    available = [sub for sub in subprojects if sub.get('report')]
+    sections = [('summary', 'Summary', None), ('subprojects', 'Subprojects', len(subprojects)), ('subproject-reports', 'Subproject reports', len(available)), ('status', 'Status', None)]
+    out += '<nav class="toc" aria-label="Report sections"><ol>' + ''.join(
+        f'<li><a href="#{anchor}">{name}' + (f'<span class="count">{count:,}</span>' if count is not None else '') + '</a></li>' for anchor, name, count in sections) + '</ol></nav>'
+    out += '<main class="page">'
+
+    # Summary: how much of the project is signed off, as a number and as the strip of subprojects.
+    rounds = sum(sub['rounds'] for sub in subprojects)
+    out += ('<section class="block" id="summary"><div class="verdict"><p class="rate">' + f'{done:,}<span class="of"> of {len(subprojects):,}</span>'
+            + f'<small>Subprojects signed off</small></p><div><span class="state {state_class}">{esc(state)}</span><p class="verdict-text">{sentence}</p></div></div>')
+    if subprojects:
+        strip = sorted(subprojects, key=lambda sub: order.index(sub['status']) if sub['status'] in order else len(order))
+        out += ('<div class="strip" role="img" aria-label="' + esc(f'{done} of {len(subprojects)} subprojects signed off') + '">'
+                + ''.join(f'<i class="s-{esc(sub["status"])}" title="{esc(sub["name"])}: {esc(sub["status_label"])}"></i>' for sub in strip) + '</div>'
+                + '<ul class="bands">' + ''.join(f'<li><span class="dot s-{key}"></span>{label}</li>'
+                                               for key, label in (('signed_off', 'Signed off'), ('clean', 'Ready to sign off'), ('ready', 'Ready for all keys'), ('fixing', 'Fixing'), ('empty', 'Not started'))
+                                               if any(sub['status'] == key for sub in subprojects)) + '</ul>')
+    figures = [('Subprojects', f'{len(subprojects):,}', 'In this project'), ('Signed off', f'{done:,}', 'With a sign-off on their latest round'),
+               ('Left', f'{left:,}', remaining or 'Nothing left'), ('Rounds', f'{rounds:,}', 'Across all subprojects')]
+    out += '<dl class="figures">' + ''.join(f'<div><dt>{name}</dt><dd>{value}<small>{esc(note)}</small></dd></div>' for name, value, note in figures) + '</dl></section>'
+
+    # Where each subproject stands.
+    out += ('<section class="block" id="subprojects"><h2>Subprojects</h2><p class="lede">Each subproject compares its own pair of files in rounds and is signed off on its own. '
+            'Its full report, with its round reports, is included below; select View report to open it.</p><div class="table-wrap"><table><thead><tr>'
+            '<th>Subproject</th><th>Status</th><th class="num">Rounds</th><th class="num">Keys checked</th><th>Mismatching now</th><th>Signed off</th><th>Report</th></tr></thead><tbody>')
+    for index, sub in enumerate(subprojects, 1):
+        keys = '—' if not sub['rounds'] else ('All ' + f'{sub["population"]:,}' if sub['population'] and sub['keys_checked'] >= sub['population'] else f'{sub["keys_checked"]:,}')
+        now_text = '—' if not sub['rounds'] else ('<span class="ok">None</span>' if not sub['mismatching'] else f'<span class="bad">{plural(sub["mismatching"], "column")}</span>')
+        signed = sub.get('signoff')
+        signed_text = (f'{esc(signed["reviewer"])}<br><small class="muted">{datetime.fromtimestamp(signed["at"], IST).strftime("%d %b %Y")} · '
+                       + ('100% match' if signed['mode'] == 'clean' else 'with reasons') + '</small>') if signed else '<span class="muted">Not yet</span>'
+        link = f'<a class="view-report" href="#subproject-reports" data-round="{index}">View report</a>' if sub.get('report') else '<span class="muted">No rounds yet</span>'
+        out += (f'<tr><td><strong>{esc(sub["name"])}</strong></td><td><span class="tag s-{esc(sub["status"])}">{esc(sub["status_label"])}</span></td>'
+                f'<td class="num">{sub["rounds"]:,}</td><td class="num">{keys}</td><td>{now_text}</td><td>{signed_text}</td><td>{link}</td></tr>')
+    out += '</tbody></table></div></section>'
+
+    # Each subproject's own report, in the round report viewer.
+    default = 0
+    if available:
+        numbered = [(index, sub) for index, sub in enumerate(subprojects, 1) if sub.get('report')]
+        chips = ''.join(
+            f'<button type="button" class="round-chip" data-round="{index}" aria-pressed="false"><span class="dot-tile s-{esc(sub["status"])}"></span>'
+            f'<span><b>{esc(sub["name"])}</b><small>{esc(sub["status_label"])} · {plural(sub["rounds"], "round")}</small></span></button>' for index, sub in numbered)
+        data = json.dumps([dict(n=index, title=f'{sub["name"]} · ' + ('sign-off report' if sub.get('signoff') else 'progress report'),
+                                meta=f' · {sub["status_label"]} · {plural(sub["rounds"], "round")}', file=re.sub(r'[^A-Za-z0-9._-]+', '-', sub['name']).strip('-')[:60] + '-report.html',
+                                html=base64.b64encode(sub['report']).decode()) for index, sub in numbered])
+        out += (f'<section class="block viewer" id="round-reports"><span id="subproject-reports"></span><h2>Subproject reports ({len(available):,})</h2>'
+                '<p class="lede">Each subproject’s own report: its progress report, or its sign-off report once it’s signed off. Each has its own journey, sections and round reports.</p>'
+                f'<div class="round-switch" role="group" aria-label="Choose a subproject">{chips}</div>'
+                '<div class="viewer-head"><div><strong id="viewerTitle"></strong><span id="viewerMeta"></span></div>'
+                '<div class="viewer-actions"><button type="button" class="viewer-button" id="viewerOpen">Open in a new tab</button><a class="viewer-button" id="viewerDownload">Download</a></div></div>'
+                '<iframe id="viewerFrame" title="Subproject report"></iframe>'
+                '<p class="print-note">Subproject reports are interactive. To print one, open it in a new tab and use its Print button.</p>'
+                f'<script type="application/json" id="roundReportData">{data}</script></section>')
+        default = numbered[0][0]
+
+    details = [('Project', project['name']), ('Description', project.get('description') or '—'), ('Subprojects', f'{len(subprojects):,}'),
+               ('Signed off', f'{done:,} of {len(subprojects):,}'), ('Report generated', now.strftime('%d %b %Y, %H:%M IST')),
+               ('Subproject reports included', f'{len(available):,} of {len(subprojects):,}')]
+    out += ('<section class="block scope-text" id="status"><h2>Status</h2><p>The project is complete when every subproject is signed off. '
+            'Each subproject’s report inside this one is as it stood when this report was generated.</p>'
+            '<dl class="defs">' + ''.join(f'<dt>{name}</dt><dd>{esc(value)}</dd>' for name, value in details) + '</dl></section>')
+    out += '</main><footer>TransUnion project report, generated by the comparison tool.</footer>'
+    return out + PROJECT_SCRIPT.replace('DEFAULT_ROUND', str(default))
+
+
+# Behaviour shared by the project reports: column search, share bars, the section index and the round report viewer.
+PROJECT_REPORT_MARK = '<!-- project-report 5 -->'
+PROJECT_SCRIPT = PROJECT_REPORT_MARK + """<script>
 (function(){
 const search=document.getElementById('reasonSearch');
 if(search)search.addEventListener('input',()=>{const q=search.value.toLowerCase();document.querySelectorAll('#reasonTable > tbody > tr').forEach(r=>r.hidden=!r.cells[0].textContent.toLowerCase().includes(q));});
@@ -903,25 +1160,42 @@ if(store){
  function show(n,scroll){
   current=rounds.find(r=>r.n===Number(n))||rounds[rounds.length-1];
   chips.forEach(c=>c.setAttribute('aria-pressed',String(Number(c.dataset.round)===current.n)));
-  document.getElementById('viewerTitle').textContent='Round '+current.n+' comparison report';
-  document.getElementById('viewerMeta').textContent=' · ran '+current.ran+' · '+current.keys+' keys ('+current.how.toLowerCase()+') · '+current.result;
-  const download=document.getElementById('viewerDownload');download.href='data:text/html;base64,'+current.html;download.download='round-'+current.n+'-report.html';
-  frame.title='Round '+current.n+' comparison report';frame.srcdoc=decode(current.html);
+  // An item can name itself (a subproject's report); otherwise it's a round's comparison report.
+  const title=current.title||'Round '+current.n+' comparison report';
+  document.getElementById('viewerTitle').textContent=title;
+  document.getElementById('viewerMeta').textContent=current.meta!==undefined?current.meta:' · ran '+current.ran+' · '+current.keys+' keys ('+current.how.toLowerCase()+') · '+current.result;
+  const download=document.getElementById('viewerDownload');download.href='data:text/html;base64,'+current.html;download.download=current.file||'round-'+current.n+'-report.html';
+  frame.title=title;frame.srcdoc=decode(current.html);
   if(scroll)document.getElementById('round-reports').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  }
  chips.forEach(c=>c.addEventListener('click',()=>show(c.dataset.round)));
  document.querySelectorAll('.view-report').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();show(a.dataset.round,true);}));
- document.getElementById('viewerOpen').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([decode(current.html)],{type:'text/html'}));window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);});
+ // A blob link can't open in another tab when this report is a saved file (its origin is "null"), so the round's
+ // report is written into a new blank tab instead. Where new tabs aren't allowed (a pop-up blocker, an app's built-in
+ // browser), it fills this window instead, over the project report, with a bar to close it; Esc closes it too.
+ const viewer=document.getElementById('round-reports'),bar=document.createElement('div');
+ bar.className='viewer-bar';bar.innerHTML='<strong></strong><button type="button" class="viewer-button">Close</button>';
+ viewer.append(bar);
+ const expand=on=>{viewer.classList.toggle('is-expanded',on);document.documentElement.classList.toggle('has-expanded-report',on);
+  if(on){bar.querySelector('strong').textContent=current.title||'Round '+current.n+' comparison report';bar.querySelector('button').focus();}else document.getElementById('viewerOpen').focus();};
+ bar.querySelector('button').addEventListener('click',()=>expand(false));
+ addEventListener('keydown',e=>{if(e.key==='Escape'&&viewer.classList.contains('is-expanded'))expand(false);});
+ document.getElementById('viewerOpen').addEventListener('click',()=>{
+  let tab=null;try{tab=window.open('','_blank');}catch(error){tab=null;}
+  if(tab&&tab.document){tab.document.open();tab.document.write(decode(current.html));tab.document.close();try{tab.opener=null;}catch(error){}return;}
+  expand(true);
+ });
  show(DEFAULT_ROUND);
 }
 })();
-</script></body></html>""".replace('DEFAULT_ROUND', str(default_round))
-    return out
+</script></body></html>"""
 
 
 # Additions to the comparison report's style for the project sign-off report.
 PROJECT_STYLE = """
 .state.is-reasons::before{background:var(--band-medium)}
+.state.is-fixing::before{background:#b8433a}.state.is-ready::before{background:#c9951a}.state.is-clean::before{background:var(--link)}.state.is-running::before{background:var(--ink)}
+.note-status{display:inline-block;margin-right:4px;padding:1px 7px;border-radius:999px;background:#e7f5f8;color:var(--link);font-size:11.5px;font-weight:600}
 .journey{width:100%;max-width:820px;height:auto;display:block;margin:4px 0 14px}
 .journey text{font-family:var(--sans);font-size:11.5px;fill:var(--muted)}
 .journey .v{fill:var(--ink);font-weight:600;font-size:12.5px}.journey .n{fill:#fff;font-weight:700;font-size:11.5px}
@@ -930,8 +1204,25 @@ PROJECT_STYLE = """
 .round-n.is-clean{background:var(--link)}
 .ok{color:var(--link);font-weight:600}.bad{color:#b8433a;font-weight:600}.muted{color:var(--muted)}
 #reasonTable{min-width:760px}#reasonTable>tbody>tr>td:first-child{font-weight:600}
+#reasonTable th:first-child,#reasonTable>tbody>tr>td:first-child{white-space:nowrap}
 #reasonTable td:last-child{min-width:260px}
 .view-report{font-weight:600}
+.rate .of{font-size:.42em;font-weight:400;color:var(--muted);margin-left:6px}
+.strip{display:flex;gap:3px;height:14px;max-width:640px;margin:4px 0 10px}
+.s-signed_off{--c:#2f855a}.s-clean{--c:#007b99}.s-ready{--c:#c9951a}.s-fixing{--c:#b8433a}.s-running{--c:#002b40}.s-empty{--c:#cfd9df}
+.bands .dot[class*=s-]{background:var(--c)}
+.strip i{flex:1;min-width:8px;background:var(--c,#cfd9df);border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.strip i:first-child{border-radius:4px 2px 2px 4px}.strip i:last-child{border-radius:2px 4px 4px 2px}.strip i:only-child{border-radius:4px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.tag::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.dot-tile{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.state.is-signed_off::before{background:#2f855a}.state.is-empty::before{background:#cfd9df}
+.viewer-bar{display:none}
+.viewer.is-expanded .viewer-bar{position:fixed;inset:0 0 auto 0;z-index:60;display:flex;align-items:center;justify-content:space-between;gap:16px;height:52px;padding:0 20px;background:var(--ink);color:#fff}
+.viewer.is-expanded .viewer-bar strong{font-size:14px;font-weight:600}
+.viewer.is-expanded .viewer-bar .viewer-button{background:#fff;color:var(--ink);border-color:#fff}
+.viewer.is-expanded #viewerFrame{position:fixed;inset:52px 0 0 0;z-index:59;width:100vw;height:calc(100vh - 52px);min-height:0;border:0;border-radius:0;background:#fff}
+.has-expanded-report,.has-expanded-report body{overflow:hidden}
 .viewer .round-switch{position:sticky;top:48px;z-index:3;display:flex;gap:8px;overflow-x:auto;margin:0 -32px;padding:10px 32px;background:color-mix(in srgb,var(--paper) 94%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line-soft);scrollbar-width:thin}
 .round-chip{display:flex;align-items:center;gap:10px;flex:none;padding:8px 14px 8px 8px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font:inherit;color:var(--ink);cursor:pointer;text-align:left}
 .round-chip:hover{border-color:#9fd7e3}

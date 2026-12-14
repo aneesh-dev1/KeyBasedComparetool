@@ -203,6 +203,28 @@ class ProjectBundleTests(unittest.TestCase):
         (self.server.app.root / 'projects.indexed').unlink(missing_ok=True)
         self.assertEqual([item['name'] for item in self.client.request('/api/projects')['projects']], ['Templated'])
 
+    def test_project_report_before_and_after_sign_off(self):
+        project = self.client.request('/api/projects', {'name': 'Reported'})['id']
+        code, body = self.error('/api/projects/' + project + '/report', None)
+        self.assertIn('Run round 1 first', body['error'])
+        first = self.start(self.upload(('status',)), project_id=project)
+        self.client.request('/api/jobs/' + first['id'] + '/annotations', dict(column='status', status='Expected', comment='Codes renamed upstream'))
+        report = self.client.request('/api/projects/' + project + '/report').decode()
+        # While fixing: a progress report with what's left, the latest round's comments and its round report.
+        self.assertIn('Project progress report', report)
+        self.assertIn('class="state is-fixing">Fixing<', report)
+        self.assertIn('What’s left to fix (1)', report)
+        self.assertIn('Codes renamed upstream', report)
+        self.assertEqual(report.count('class="round-chip"'), 1)
+        self.assertIn('<em>Latest</em>', report)
+        self.assertNotIn('Signed off by', report)
+        # Signed off: the same link returns the sign-off report.
+        self.start(self.upload(()), project_id=project)
+        self.client.request(f'/api/projects/{project}/signoff', dict(reviewer='Asha'))
+        report = self.client.request('/api/projects/' + project + '/report').decode()
+        self.assertIn('Project sign-off report', report)
+        self.assertEqual(report.count('class="round-chip"'), 2)
+
     def test_refuses_files_that_are_not_exports(self):
         code, body = self.error('/api/projects/import', b'not a zip', 'POST')
         self.assertIn('isn’t a project export', body['error'])

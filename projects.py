@@ -7,7 +7,7 @@ import time
 import uuid
 from pathlib import Path
 
-STATUSES=('Unreviewed','In review','Approved','Changes requested')
+STATUSES=('Unreviewed','In review','Approved')
 MAX_COLUMNS=5000
 ISSUES_SHOWN=200
 DATE=re.compile(r'\d{4}-\d{2}-\d{2}')
@@ -28,7 +28,8 @@ def progress(records,signoff=None):
     and new. The status says what the project needs next."""
     tables=[r for r in records if r.get('kind','table')=='table']
     running=sorted([r for r in tables if r['state'] in ('queued','running')],key=lambda r:r['created'])
-    complete=sorted([r for r in tables if r['state']=='complete'],key=lambda r:(r.get('finished') or r['created'],r['id']))
+    # Rounds follow the order the user set (positions), then the rest by when they ran, so new rounds come last.
+    complete=sorted([r for r in tables if r['state']=='complete'],key=lambda r:(r.get('position') is None,r.get('position') or 0,r.get('finished') or r['created'],r['id']))
     population=max([(r.get('sample') or {}).get('population_rows') or r.get('left_rows') or 0 for r in complete] or [0])
     rounds,previous,history=[],None,[]
     for number,record in enumerate(complete,1):
@@ -122,7 +123,12 @@ class Store:
         # Subprojects: one level under a parent project, which only groups them.
         if 'parent_id' not in columns:db.execute('ALTER TABLE projects ADD COLUMN parent_id TEXT')
         # The date a user gives a comparison when attaching it (YYYY-MM-DD), shown instead of the run date.
-        if 'as_of' not in {row[1] for row in db.execute('PRAGMA table_info(records)')}:db.execute('ALTER TABLE records ADD COLUMN as_of TEXT')
+        record_columns={row[1] for row in db.execute('PRAGMA table_info(records)')}
+        if 'as_of' not in record_columns:db.execute('ALTER TABLE records ADD COLUMN as_of TEXT')
+        # A round's place in its project when the user has moved rounds; empty means "by when it ran".
+        if 'position' not in record_columns:db.execute('ALTER TABLE records ADD COLUMN position INTEGER')
+        # "Changes requested" is no longer an audit status; those comparisons are back in review.
+        db.execute("UPDATE records SET status='In review' WHERE status='Changes requested'")
         # Names were unique across the app; now they're unique among top-level projects and within each parent,
         # so two projects can both have a "Cards" subproject. Older databases are rebuilt once without the constraint.
         if 'UNIQUE' in (db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='projects'").fetchone()[0] or '').upper():
@@ -211,6 +217,20 @@ class Store:
         with self.connect() as db:db.executemany('DELETE FROM records WHERE id=?',[(i,) for i in record_ids])
     def set_signoff_report(self,signoff_id,report):
         with self.connect() as db:db.execute('UPDATE signoffs SET report=? WHERE id=?',(str(report),signoff_id))
+    def move_round(self,identity,round_id,number):
+        """Make ``round_id`` round ``number`` of the project; the other rounds keep their order around it."""
+        with self.connect() as db:
+            if not db.execute('SELECT 1 FROM projects WHERE id=?',(identity,)).fetchone():raise ValueError('Project not found')
+            visible,values=self.visibility()
+            records=[self.record(row) for row in db.execute('SELECT * FROM records WHERE project_id=? AND '+visible,[identity]+values)]
+            order=[round_['id'] for round_ in progress(records)['rounds']]
+            if round_id not in order:raise ValueError('That round isn’t in this project')
+            if isinstance(number,bool) or not isinstance(number,int) or not 1<=number<=len(order):raise ValueError(f'Choose a round from 1 to {len(order)}')
+            before=order.index(round_id)+1
+            if before==number:return
+            order.remove(round_id);order.insert(number-1,round_id)
+            db.executemany('UPDATE records SET position=? WHERE id=?',[(n,record_id) for n,record_id in enumerate(order,1)])
+            self.event(db,identity,f'Round {before} moved to round {number}',round_id)
     def accepts_comparisons(self,identity):
         with self.connect() as db:
             return bool(db.execute('SELECT 1 FROM projects WHERE id=?',(identity,)).fetchone()) and not db.execute('SELECT 1 FROM projects WHERE parent_id=?',(identity,)).fetchone()
@@ -261,10 +281,12 @@ class Store:
                 if current['project_id']!=project:self.event(db,project,'Comparison attached',identity)
                 if (current['status'],current['note'],current['reviewer'])!=(status,note,reviewer):self.event(db,project,'Audit: '+status+(' · '+reviewer if reviewer else ''),identity)
             db.execute('UPDATE records SET project_id=?,status=?,note=?,reviewer=?,as_of=?,updated=? WHERE id=?',(project or None,status,note,reviewer,as_of,time.time(),identity))
+            # Leaving a project (or moving to another) drops the round's place in the old one.
+            if current['project_id']!=(project or None):db.execute('UPDATE records SET position=NULL WHERE id=?',(identity,))
     @staticmethod
     def record(row):
         snapshot=json.loads(row['snapshot']);snapshot.pop('owner',None)
-        return dict(snapshot,project_id=row['project_id'],audit_status=row['status'],audit_note=row['note'],reviewer=row['reviewer'],updated=row['updated'],as_of=row['as_of'])
+        return dict(snapshot,project_id=row['project_id'],audit_status=row['status'],audit_note=row['note'],reviewer=row['reviewer'],updated=row['updated'],as_of=row['as_of'],position=row['position'])
     def records(self,project=None,offset=0,identity=None):
         visible,values=self.visibility()
         where=' WHERE '+visible

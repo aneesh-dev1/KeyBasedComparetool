@@ -83,6 +83,51 @@ class SubprojectTests(unittest.TestCase):
         self.assertEqual([p['name'] for p in self.client.request('/api/projects')['projects'] if not p.get('parent_id')], ['Card migration copy'])
         self.assertFalse((self.server.app.root / first['id']).exists())
 
+    def test_parent_project_report(self):
+        parent = self.create('Group report')
+        cards, loans = self.create('Cards', parent), self.create('Loans', parent)
+        self.start(self.upload(()), project_id=cards)
+        self.client.request(f'/api/projects/{cards}/signoff', dict(reviewer='Asha'))
+        report = self.client.request(f'/api/projects/{parent}/report').decode()
+        self.assertIn('<h1>Project report', report)
+        self.assertIn('1 of 2 subprojects</strong> signed off', report)
+        self.assertIn('1 not started', report)
+        # Each subproject's own report is inside; one not started has none yet.
+        self.assertEqual(report.count('class="round-chip"'), 1)
+        import re
+        items = json.loads(re.search(r'id="roundReportData">(.*?)</script>', report).group(1))
+        self.assertEqual([item['title'] for item in items], ['Cards · sign-off report'])
+        self.assertIn('No rounds yet', report)
+        self.assertNotIn('style="', report.split('id="roundReportData"')[0])
+
+    def test_move_and_remove_rounds(self):
+        project = self.create('Ordered')
+        first = self.start(self.upload(('status', 'amount')), project_id=project)
+        second = self.start(self.upload(('status',)), project_id=project)
+        third = self.start(self.upload(()), project_id=project)
+        order = lambda: [r['id'] for r in self.client.request('/api/projects/' + project)['progress']['rounds']]
+        self.assertEqual(order(), [first['id'], second['id'], third['id']])
+        # Moving a round keeps the others in order; changes are worked out in the new order.
+        detail = self.client.request(f'/api/projects/{project}/rounds', dict(round_id=third['id'], n=1))
+        self.assertEqual([r['id'] for r in detail['progress']['rounds']], [third['id'], first['id'], second['id']])
+        self.assertEqual(detail['progress']['rounds'][1]['new'], 2)
+        self.assertEqual(detail['events'][0]['message'], 'Round 3 moved to round 1')
+        self.assertIn('from 1 to 3', self.error(f'/api/projects/{project}/rounds', dict(round_id=third['id'], n=4)))
+        self.assertIn('isn’t in this project', self.error(f'/api/projects/{project}/rounds', dict(round_id='f' * 32, n=1)))
+        # A new round comes after the ordered ones.
+        fourth = self.start(self.upload(()), project_id=project)
+        self.assertEqual(order(), [third['id'], first['id'], second['id'], fourth['id']])
+        # Removing a round from the project keeps the comparison in history; it can also be deleted.
+        self.client.request('/api/projects/records', dict(comparison_id=first['id'], project_id=None, status='Unreviewed', note='', reviewer=''))
+        self.assertEqual(order(), [third['id'], second['id'], fourth['id']])
+        record = self.client.request('/api/projects/records?id=' + first['id'])['records'][0]
+        self.assertEqual((record['project_id'], record['position']), (None, None))
+        self.assertTrue((self.server.app.root / first['id'] / 'job.json').exists())
+        self.client.request('/api/projects/records', dict(comparison_id=second['id'], project_id=None, status='Unreviewed', note='', reviewer=''))
+        self.client.request('/api/jobs/' + second['id'], None, 'DELETE')
+        self.assertEqual(order(), [third['id'], fourth['id']])
+        self.assertFalse((self.server.app.root / second['id']).exists())
+
     def test_older_database_drops_app_wide_unique_names(self):
         import sqlite3
         from pathlib import Path

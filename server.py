@@ -302,6 +302,15 @@ class Application:
         detail = store.detail(identity)
         state = detail['progress']
         record = store.records(identity=signoff['round_id'])['records'][0]
+        attachments = self.round_reports(state)
+        folder = self.root / 'project-reports' / identity
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / f"signoff-{int(signoff['at'])}.html"
+        atomic_write_text(target, project_signoff_html(detail['project'], state, record, signoff, attachments))
+        return target
+
+    def round_reports(self, state):
+        """Every round's comparison report, for the project reports; rebuilt when missing or out of date."""
         attachments = []
         for round_ in state['rounds']:
             target = self.directory(round_['id']) / 'comparison-report.html'
@@ -315,11 +324,48 @@ class Application:
                 except Exception:
                     pass
             attachments.append(dict(id=round_['id'], content=target.read_bytes() if target.exists() else None))
-        folder = self.root / 'project-reports' / identity
-        folder.mkdir(parents=True, exist_ok=True)
-        target = folder / f"signoff-{int(signoff['at'])}.html"
-        atomic_write_text(target, project_signoff_html(detail['project'], state, record, signoff, attachments))
+        return attachments
+
+    def current_signoff_report(self, store, identity, signoff):
+        """The sign-off report's file, rebuilt from the stored sign-off when it's missing or was built by an older
+        version of the project report."""
+        from reports import PROJECT_REPORT_MARK
+        target = Path(signoff['report']) if signoff.get('report') else None
+        usable = target and target.exists() and self.root.resolve() in target.resolve().parents
+        if usable and PROJECT_REPORT_MARK.encode() in target.read_bytes():
+            return target
+        target = self.signoff_report(store, identity, signoff)
+        store.set_signoff_report(signoff['id'], target)
         return target
+
+    def project_report(self, store, identity):
+        """The project's HTML report now: its sign-off report when it's signed off, otherwise a progress report built
+        from the latest round. Returns (HTML bytes, kind)."""
+        from reports import project_signoff_html
+        detail = store.detail(identity)
+        state = detail['progress']
+        if detail.get('subprojects'):
+            # A project that groups subprojects: where each stands, with each subproject's own report inside.
+            from reports import project_group_html
+            subprojects = []
+            for sub in detail['subprojects']:
+                rounds = sub.get('rounds') or []
+                latest = rounds[-1] if rounds else {}
+                report = self.project_report(store, sub['id'])[0] if rounds else None
+                subprojects.append(dict(name=sub['name'], status=sub['status'], status_label=sub['status_label'], rounds=len(rounds),
+                                        keys_checked=latest.get('keys_checked') or 0, population=sub.get('population') or 0,
+                                        mismatching=latest.get('mismatching') or 0, signoff=sub.get('signoff') if sub['status'] == 'signed_off' else None,
+                                        report=report))
+            return project_group_html(detail['project'], subprojects).encode('utf-8'), 'project'
+        if not state['rounds']:
+            raise ValueError('Run round 1 first; the report covers the project’s rounds.')
+        signoff = state.get('signoff')
+        if signoff:
+            return self.current_signoff_report(store, identity, signoff).read_bytes(), 'signoff'
+        latest = store.records(identity=state['rounds'][-1]['id'])['records'][0]
+        notes = self.round_notes(state['rounds'][-1]['id'])
+        page = project_signoff_html(detail['project'], state, latest, None, self.round_reports(state), notes)
+        return page.encode('utf-8'), 'progress'
 
     def round_sample(self, sample, keys):
         """A project round's sample: its size, a seed so it can be drawn again, and for carry-forward the earlier
@@ -1257,13 +1303,25 @@ class Handler(BaseHTTPRequestHandler):
                         store.update_record(config);return self.json_response(dict(saved=True))
                 match_compare=re.fullmatch(r'/api/projects/([a-f0-9]{32})/compare',path)
                 if match_compare and self.command=='GET':return self.json_response(self.app.compare_runs(store,match_compare.group(1),query))
+                match_report=re.fullmatch(r'/api/projects/([a-f0-9]{32})/report',path)
+                if match_report and self.command=='GET':
+                    body,kind=self.app.project_report(store,match_report.group(1))
+                    name=re.sub(r'[^A-Za-z0-9._-]+','-',store.detail(match_report.group(1))['project']['name']).strip('-')[:60]+{'signoff':'-signoff-report.html','progress':'-progress-report.html'}.get(kind,'-project-report.html')
+                    self.send_response(200)
+                    self.send_header('Content-Type','text/html; charset=utf-8')
+                    self.send_header('Content-Length',str(len(body)))
+                    self.send_header('Content-Disposition',f'attachment; filename="{name}"')
+                    self.send_header('X-Content-Type-Options','nosniff')
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 match_signoff=re.fullmatch(r'/api/projects/([a-f0-9]{32})/signoff(/report)?',path)
                 if match_signoff and self.command=='POST' and not match_signoff.group(2):
                     return self.json_response(self.app.sign_off_project(store,match_signoff.group(1),self.body()))
                 if match_signoff and self.command=='GET' and match_signoff.group(2):
                     signoff=store.latest_signoff(match_signoff.group(1))
-                    target=Path(signoff['report']) if signoff else None
-                    if not target or not target.exists() or self.app.root.resolve() not in target.resolve().parents:raise ValueError('This project has no sign-off report yet')
+                    if not signoff:raise ValueError('This project has no sign-off report yet')
+                    target=self.app.current_signoff_report(store,match_signoff.group(1),signoff)
                     name=re.sub(r'[^A-Za-z0-9._-]+','-',store.detail(match_signoff.group(1))['project']['name']).strip('-')[:60]+'-signoff-report.html'
                     self.send_response(200)
                     self.send_header('Content-Type','text/html; charset=utf-8')
@@ -1273,6 +1331,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.end_headers()
                     with target.open('rb') as stream:shutil.copyfileobj(stream,self.wfile,1024*1024)
                     return
+                match_rounds=re.fullmatch(r'/api/projects/([a-f0-9]{32})/rounds',path)
+                if match_rounds and self.command=='POST':
+                    config=self.body();store.move_round(match_rounds.group(1),config.get('round_id'),config.get('n'))
+                    return self.json_response(store.detail(match_rounds.group(1)))
                 match_project=re.fullmatch(r'/api/projects/([a-f0-9]{32})',path)
                 if match_project and self.command=='DELETE':
                     config=self.body()
