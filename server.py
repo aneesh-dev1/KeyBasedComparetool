@@ -1581,11 +1581,18 @@ class Handler(BaseHTTPRequestHandler):
                         row['review_status']='AI suggestion — unreviewed';cleaned.append(row)
                     atomic_write_text(target,json.dumps(cleaned,ensure_ascii=False))
                 return self.json_response(dict(findings=json.loads(target.read_text()) if target.exists() else []))
-            if action == 'annotations' and self.command in ('GET','POST'):
+            if action == 'annotations' and self.command in ('GET','POST','DELETE'):
                 if job['state']!='complete':raise ValueError('Complete a comparison before adding analysis notes')
                 target=directory/'report/annotations.json'
                 with self.app.lock:
                     notes=json.loads(target.read_text()) if target.exists() else []
+                    if self.command=='DELETE':
+                        # Delete one comment: the one on this column and key (key null: the whole column).
+                        current=self.app.load(identity)
+                        config=self.body();column=config.get('column','');key=config.get('key')
+                        kept=[n for n in notes if (n['column'],n['key'])!=(column,key)]
+                        if len(kept)==len(notes):raise ValueError('That comment no longer exists')
+                        notes=kept
                     if self.command=='POST':
                         current=self.app.load(identity)
                         config=self.body();column=config.get('column','');key=config.get('key');comment=config.get('comment','');status=config.get('status')
@@ -1596,6 +1603,7 @@ class Handler(BaseHTTPRequestHandler):
                         notes=[n for n in notes if (n['column'],n['key'])!=(column,key)]
                         if len(notes)>=10000:raise ValueError('Maximum 10,000 analysis notes per job')
                         notes.append(dict(column=column,key=key,status=status,comment=comment,updated=time.time()))
+                    if self.command in ('POST','DELETE'):
                         encoded=json.dumps(notes)
                         if len(encoded.encode('utf-8'))>2*1024**2:raise ValueError('Analysis notes exceed the 2 MiB limit')
                         atomic_write_text(target,encoded)

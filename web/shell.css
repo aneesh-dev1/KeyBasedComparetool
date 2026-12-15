@@ -1441,7 +1441,8 @@ body.reduce-motion #projectsPanel.pj .pj-bar-fill{animation:none}
 .enterprise-ui #rerunDialog.rc .rerun-tabs [role=tab]{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;flex:1;height:40px;padding:0 12px;border:1px solid transparent;border-radius:8px;background:none;color:var(--text-muted);font:500 var(--text-sm)/1 var(--font-sans);cursor:pointer;transition:background-color var(--dur-1) ease,color var(--dur-1) ease}
 .enterprise-ui #rerunDialog.rc .rerun-tabs [role=tab]:hover{color:var(--text-strong)}
 .enterprise-ui #rerunDialog.rc .rerun-tabs [role=tab][aria-selected=true]{background:var(--surface-card);border-color:#c4dce6;color:var(--text-strong);font-weight:650}
-.enterprise-ui #rerunDialog.rc .rerun-tabs [role=tab][aria-selected=true]::after{content:"";position:absolute;left:16px;right:16px;bottom:2px;height:3px;border-radius:2px;background:var(--tu-cyan-500)}
+/* The selected tab is the raised white segment; no underline beneath it. */
+.enterprise-ui #rerunDialog.rc .rerun-tabs [role=tab][aria-selected=true]{box-shadow:0 1px 2px rgba(0,43,64,.08)}
 #rerunDialog.rc .rc-count{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--n-200);color:var(--text-muted);font:600 11px/20px var(--font-sans);text-align:center}
 #rerunDialog.rc .rc-count:empty{display:none}
 #rerunDialog.rc [aria-selected=true] .rc-count{background:var(--tu-cyan-50);color:var(--tu-cyan-700)}
@@ -2225,7 +2226,7 @@ body.pr-project-open #mainWorkspace>.heading{display:none}
 @media (prefers-reduced-motion:reduce){#workspaceSidebar .ds-side-children,#workspaceSidebar .ds-side-caret svg.lucide{transition:none}}
 /* Date picker in the app's theme: a field like the other inputs, and a calendar under it. */
 .ds-date{position:relative;display:block;min-width:0;flex:1}
-.ds-date .ds-date-field{display:flex;align-items:center;gap:8px;width:100%;height:37px;padding:0 10px;border:1px solid #c8d7df;border-radius:6px;background:#fff;color:#193a50;font:400 14px/1 inherit;text-align:left;cursor:pointer}
+.ds-date .ds-date-field{display:flex;align-items:center;gap:8px;width:100%;height:37px;padding:0 10px;border:1px solid #c8d7df;border-radius:6px;background:#fff;color:#193a50;font-family:inherit;font-weight:400;font-size:14px;line-height:1;text-align:left;cursor:pointer}
 .ds-date .ds-date-field svg.lucide{flex:none;width:16px;height:16px;color:#007b99}
 .ds-date .ds-date-field.is-empty span{color:#8a9ba6}
 .ds-date .ds-date-field:hover{border-color:#9fd7e3}
@@ -2241,7 +2242,7 @@ body.pr-project-open #mainWorkspace>.heading{display:none}
 .ds-date .ds-date-nav:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
 .ds-date .ds-date-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
 .ds-date .ds-date-dow{display:grid;place-items:center;height:26px;font-size:11.5px;font-weight:600;color:#8a9ba6}
-.ds-date .ds-date-day{position:relative;display:grid;place-items:center;width:34px;height:34px;justify-self:center;border:0;border-radius:50%;background:none;color:#193a50;font:500 13px/1 inherit;font-variant-numeric:tabular-nums;cursor:pointer}
+.ds-date .ds-date-day{position:relative;display:grid;place-items:center;width:34px;height:34px;justify-self:center;border:0;border-radius:50%;background:none;color:#193a50;font-family:inherit;font-weight:500;font-size:13px;line-height:1;font-variant-numeric:tabular-nums;cursor:pointer}
 .ds-date .ds-date-day:hover{background:#e7f5f8;color:#002b40}
 .ds-date .ds-date-day.is-outside{color:#b8c6ce}
 .ds-date .ds-date-day.is-today{box-shadow:inset 0 0 0 1.5px #007b99;color:#007b99;font-weight:650}
@@ -2250,7 +2251,7 @@ body.pr-project-open #mainWorkspace>.heading{display:none}
 .ds-date .ds-date-day.is-selected:hover{background:#f2cd00}
 .ds-date .ds-date-day:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
 .ds-date .ds-date-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid #edf2f4}
-.ds-date .ds-date-foot button{padding:4px 6px;border:0;border-radius:6px;background:none;color:#007b99;font:600 12.5px/1 inherit;cursor:pointer}
+.ds-date .ds-date-foot button{padding:4px 6px;border:0;border-radius:6px;background:none;color:#007b99;font-family:inherit;font-weight:600;font-size:12.5px;line-height:1;cursor:pointer}
 .ds-date .ds-date-foot button:hover{background:#e7f5f8}
 .ds-date .ds-date-foot button[hidden]{display:none}
 .ds-date .ds-date-foot button:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
@@ -2348,3 +2349,118 @@ body.pr-project-open #mainWorkspace>.heading{display:none}
 /* Sign-off looks like the other secondary buttons, and turns green on hover. */
 #projectsPanel.pr .pr-ghost.pr-signoff:hover{border-color:#2f855a;background:#e8f5ef;color:#1f6b4c}
 #projectsPanel.pr .pr-ghost.pr-signoff:focus-visible{outline:2px solid #2f855a;outline-offset:2px}
+/* Comments & findings: segmented "comment on", tone pills for the classification, and one card per saved comment. */
+#analysisDrawer #analysisPanel .ds-comments .ds-note-hidden,.ds-comments .ds-note-hidden{display:none!important}
+.ds-comments .ds-note-scope{display:inline-flex;gap:2px;margin:12px 16px 0;padding:3px;border:1px solid #dbe5ea;border-radius:9px;background:#fff}
+.ds-comments .ds-note-seg{height:30px;padding:0 12px;border:0;border-radius:7px;background:none;color:#5d7180;font-family:inherit;font-weight:600;font-size:12.5px;line-height:1;cursor:pointer}
+.ds-comments .ds-note-seg:hover{color:#002b40}
+.ds-comments .ds-note-seg.is-on{background:#002b40;color:#fff}
+.ds-comments .ds-note-seg:focus-visible,.ds-comments .ds-note-kind:focus-visible,.ds-comments .ds-note-icon:focus-visible,.ds-comments .ds-note-delete:focus-visible{outline:2px solid #00a6ca;outline-offset:2px}
+#analysisDrawer .ds-comments .ds-note-composer,.ds-comments .ds-note-composer{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;align-items:stretch!important}
+.ds-comments .ds-note-kinds{display:flex;flex-wrap:wrap;gap:6px}
+.ds-comments .ds-note-kind{--tone:#5d7180;--soft:#eef3f5;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border:1px solid #dbe5ea;border-radius:999px;background:#fff;color:#3d5566;font-family:inherit;font-weight:600;font-size:12px;line-height:1;cursor:pointer}
+.ds-comments .ds-note-kind svg.lucide{width:14px;height:14px;color:var(--tone)}
+.ds-comments .ds-note-kind:hover{border-color:var(--tone)}
+.ds-comments .ds-note-kind.is-on{background:var(--soft);border-color:var(--tone);color:var(--tone)}
+.ds-comments .is-amber{--tone:#7a5b10;--soft:#fbf3df}.ds-comments .is-cyan{--tone:#007b99;--soft:#e7f5f8}.ds-comments .is-green{--tone:#1f7a52;--soft:#e8f5ef}.ds-comments .is-muted{--tone:#5d7180;--soft:#eef3f5}
+.ds-comments #noteComment{min-height:76px;width:100%;box-sizing:border-box;resize:vertical}
+.ds-comments .ds-note-count{justify-self:end;margin-top:-6px;font-size:11.5px;color:#8a9ba6;font-variant-numeric:tabular-nums}
+.ds-comments .ds-note-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ds-comments .ds-note-editing{margin:0 auto 0 0;font-size:12px;color:#5d7180}
+.ds-comments .ds-note-delete{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid #dbe5ea;border-radius:8px;background:#fff;color:#3d5566;font-family:inherit;font-weight:600;font-size:12.5px;line-height:1;cursor:pointer}
+.ds-comments .ds-note-delete svg.lucide{width:15px;height:15px}
+.ds-comments .ds-note-delete:hover,.ds-comments .ds-note-icon.is-danger:hover{border-color:#e3b4b0;background:#fbeceb;color:#9e2f25}
+.ds-comments .ds-note-delete[hidden]{display:none}
+.ds-comments .ds-note-confirm{display:inline-flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border:1px solid #e3b4b0;border-radius:8px;background:#fdf5f4;font-size:12.5px;color:#9e2f25}
+.ds-comments .ds-note-confirm button{height:28px;padding:0 10px;border-radius:6px;font-family:inherit;font-weight:600;font-size:12px;line-height:1;cursor:pointer}
+.ds-comments .ds-note-confirm-yes{border:0;background:#b8433a;color:#fff}
+.ds-comments .ds-note-confirm-yes:hover{background:#9e3830}
+.ds-comments .ds-note-confirm-no{border:1px solid #dbe5ea;background:#fff;color:#193a50}
+.ds-comments .ds-note-confirm button:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+.ds-comments .ds-note-list{display:grid;gap:8px;padding:4px 0 2px}
+.ds-comments .ds-note-card{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 12px 12px 14px;border:1px solid #dbe5ea;border-radius:10px;background:#fff}
+.ds-comments .ds-note-mark{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--soft);color:var(--tone)}
+.ds-comments .ds-note-mark svg.lucide{width:15px;height:15px}
+.ds-comments .ds-note-body{display:grid;gap:4px;min-width:0}
+.ds-comments .ds-note-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.ds-comments .ds-note-head strong{font-size:12.5px;color:var(--tone)}
+.ds-comments .ds-note-where{font-size:12.5px;font-weight:600;color:#193a50;overflow-wrap:anywhere}
+.ds-comments .ds-note-time{margin-left:auto;font-size:11.5px;color:#8a9ba6;white-space:nowrap}
+.ds-comments .ds-note-text{margin:0;font-size:13px;line-height:1.5;color:#193a50;white-space:pre-wrap;overflow-wrap:anywhere}
+.ds-comments .ds-note-tools{display:flex;gap:4px}
+.ds-comments .ds-note-icon{display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:7px;background:none;color:#5d7180;cursor:pointer}
+.ds-comments .ds-note-icon:hover{border-color:#dbe5ea;background:#f4f8f9;color:#002b40}
+.ds-comments .ds-note-icon svg.lucide{width:15px;height:15px}
+.ds-comments .ds-note-empty{margin:0;padding:12px;border:1px dashed #dbe5ea;border-radius:10px;font-size:12.5px;color:#5d7180}
+@media(max-width:650px){.ds-comments .ds-note-card{grid-template-columns:30px minmax(0,1fr)}.ds-comments .ds-note-tools{grid-column:2}}
+/* Analysis page: one title row. The page heading hides; the comparison heading takes its place and size. */
+body.is-results-view #mainWorkspace>.heading.ds{display:none}
+body.is-results-view #results .analysis-heading-icon{display:none}
+body.is-results-view.enterprise-ui #results .result-heading h2{margin:0 0 2px;font-size:24px;font-weight:650;letter-spacing:-.02em;line-height:1.15;color:#193a50}
+body.is-results-view.enterprise-ui #results .result-heading{align-items:center;margin-bottom:14px}
+body.is-results-view.enterprise-ui #results .analysis-heading-copy{grid-template-columns:minmax(0,1fr);column-gap:0}
+body.is-results-view.enterprise-ui #results .analysis-heading-copy>:not(.analysis-heading-icon){grid-column:1}
+/* A saved comment being edited in place. */
+.ds-comments .ds-note-card.is-editing{border-color:var(--tone);box-shadow:0 0 0 3px color-mix(in srgb,var(--tone) 14%,transparent)}
+.ds-comments .ds-note-inline{display:grid;gap:8px}
+.ds-comments .ds-note-field{width:100%;box-sizing:border-box;min-height:64px;padding:8px 10px;border:1px solid #c8d7df;border-radius:8px;font:inherit;font-size:13px;line-height:1.5;color:#193a50;resize:vertical}
+.ds-comments .ds-note-field:focus-visible{outline:0;border-color:#007b99;box-shadow:0 0 0 3px #007b9926}
+.ds-comments .ds-note-inline-foot{display:flex;align-items:center;gap:8px}
+.ds-comments .ds-note-inline-foot .ds-note-count{margin:0 auto 0 0}
+.ds-comments .ds-note-cancel{height:32px;padding:0 12px;border:1px solid #dbe5ea;border-radius:8px;background:#fff;color:#193a50;font-family:inherit;font-weight:600;font-size:12.5px;line-height:1;cursor:pointer}
+.ds-comments .ds-note-cancel:hover{background:#f4f8f9}
+.ds-comments .ds-note-inline-save{height:32px;padding:0 14px;font-size:12.5px}
+.ds-comments .ds-note-tools[hidden]{display:none}
+.ds-comments :is(.ds-note-cancel,.ds-note-inline-save):focus-visible{outline:2px solid #00a6ca;outline-offset:2px}
+/* Both comment fields: text sits inside the box with even padding, at the same size and line height. */
+#analysisDrawer #analysisPanel .ds-comments #noteComment,#analysisDrawer #analysisPanel .ds-comments .ds-note-field{display:block;width:100%;box-sizing:border-box;min-height:80px;margin:0;padding:10px 12px;border:1px solid #c8d7df;border-radius:8px;background:#fff;font-family:inherit;font-weight:400;font-size:13px;line-height:1.5;color:#193a50;resize:vertical}
+#analysisDrawer #analysisPanel .ds-comments #noteComment::placeholder{color:#8a9ba6}
+#analysisDrawer #analysisPanel .ds-comments #noteComment:focus-visible{outline:0;border-color:#007b99;box-shadow:0 0 0 3px #007b9926}
+/* "Comment on": Column or Key, and for a key an "Only in <column>" switch beside it. */
+.ds-comments .ds-note-scope-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 16px 0}
+.ds-comments .ds-note-scope-row .ds-note-scope{margin:0}
+.ds-comments .ds-note-reach{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:30px;font-size:13px;line-height:1.3;color:#3d5566}
+.ds-comments .ds-note-reach.is-muted{color:#7a8d99}
+.ds-comments .ds-note-reach-lead:empty,.ds-comments .ds-note-reach [hidden]{display:none}
+.ds-comments .ds-note-token{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:6px;background:#e9f0f4;color:#002b40;font-weight:650;font-variant-numeric:tabular-nums;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-comments .ds-note-reach-switch{display:inline-flex;align-items:center;gap:2px}
+.ds-comments .ds-note-reach-switch::before{content:attr(data-lead);margin-right:6px;color:#5d7180}
+.ds-comments .ds-note-reach-opt{position:relative;height:26px;padding:0 8px;border:0;border-radius:6px;background:none;color:#5d7180;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ds-comments .ds-note-reach-opt::after{content:"";position:absolute;left:8px;right:8px;bottom:2px;height:2px;border-radius:2px;background:#00a6ca;transform:scaleX(0);transition:transform .18s cubic-bezier(.33,1,.68,1)}
+.ds-comments .ds-note-reach-opt:hover{color:#002b40;background:#f2f6f8}
+.ds-comments .ds-note-reach-opt.is-on{color:#007b99}
+.ds-comments .ds-note-reach-opt.is-on::after{transform:scaleX(1)}
+.ds-comments .ds-note-reach-opt+.ds-note-reach-opt:not([hidden])::before{content:"or";position:absolute;left:-9px;top:50%;transform:translate(-50%,-50%);font-weight:400;color:#9aabb6;pointer-events:none}
+.ds-comments .ds-note-reach-opt+.ds-note-reach-opt{margin-left:18px}
+.ds-comments .ds-note-reach-opt:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.ds-comments .ds-note-reach-opt::after{transition:none}}
+/* Key finder beside the Mismatches / Patterns tabs: the key on the left, where to look on the right, one outline.
+   With a key open the outline turns cyan and the key reads as a value, not a query. */
+#analysisDrawer.ds-mismatch .ds-mismatch-where.is-replaced{display:none}
+#analysisDrawer.ds-mismatch .ds-key-find{display:flex;align-items:stretch;flex:0 1 420px;min-width:0;height:36px;margin:0 0 0 auto;border:1px solid #d3dfe6;border-radius:10px;background:#fff;transition:border-color .15s,box-shadow .15s,background-color .15s}
+#analysisDrawer.ds-mismatch .ds-key-find[hidden]{display:none}
+#analysisDrawer.ds-mismatch .ds-key-find:hover{border-color:#b9cbd4}
+#analysisDrawer.ds-mismatch .ds-key-find:focus-within{border-color:#007b99;box-shadow:0 0 0 3px #00a6ca2e}
+#analysisDrawer.ds-mismatch .ds-key-find.is-open{border-color:#007b99;background:#f2f9fb}
+#analysisDrawer.ds-mismatch .ds-key-field{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:120px}
+#analysisDrawer.ds-mismatch .ds-key-field>svg{position:absolute;left:11px;width:15px;height:15px;color:#7a8d99;pointer-events:none}
+#analysisDrawer.ds-mismatch .ds-key-find.is-open .ds-key-field>svg,#analysisDrawer.ds-mismatch .ds-key-find:focus-within .ds-key-field>svg{color:#007b99}
+#analysisDrawer.ds-mismatch .ds-key-field input{width:100%;height:100%;margin:0;padding:0 30px 0 33px;border:0;border-radius:10px 0 0 10px;background:transparent;color:#002b40;font-family:inherit;font-size:13px;font-variant-numeric:tabular-nums;box-shadow:none}
+#analysisDrawer.ds-mismatch .ds-key-field input:focus{outline:none;box-shadow:none}
+#analysisDrawer.ds-mismatch .ds-key-field input::placeholder{color:#8a9ba6}
+#analysisDrawer.ds-mismatch .ds-key-field input::-webkit-search-cancel-button{display:none}
+#analysisDrawer.ds-mismatch .ds-key-find.is-open .ds-key-field input{font-weight:650}
+#analysisDrawer.ds-mismatch .ds-key-clear{position:absolute;right:5px;display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:none;color:#5d7180;cursor:pointer}
+#analysisDrawer.ds-mismatch .ds-key-clear[hidden]{display:none}
+#analysisDrawer.ds-mismatch .ds-key-clear svg{width:14px;height:14px}
+#analysisDrawer.ds-mismatch .ds-key-clear:hover{background:#dcedf2;color:#002b40}
+#analysisDrawer.ds-mismatch .ds-key-scope{display:flex;align-items:center;gap:2px;flex:none;padding:0 4px 0 10px;border-left:1px solid #dbe5ea;font-size:12.5px}
+#analysisDrawer.ds-mismatch .ds-key-scope[hidden]{display:none}
+#analysisDrawer.ds-mismatch .ds-key-find.is-open .ds-key-scope{border-left-color:#bfdce5}
+#analysisDrawer.ds-mismatch .ds-key-scope-lead{margin-right:4px;color:#7a8d99}
+#analysisDrawer.ds-mismatch .ds-key-scope-opt{height:26px;max-width:150px;padding:0 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:7px;background:none;color:#5d7180;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+#analysisDrawer.ds-mismatch .ds-key-scope-opt:hover{color:#002b40;background:#eef3f6}
+#analysisDrawer.ds-mismatch .ds-key-scope-opt.is-on{background:#002b40;color:#fff}
+#analysisDrawer.ds-mismatch .ds-key-scope-opt:focus-visible,#analysisDrawer.ds-mismatch .ds-key-clear:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){#analysisDrawer.ds-mismatch .ds-key-find{transition:none}}
+@media (max-width:650px){#analysisDrawer.ds-mismatch .ds-key-find{flex:1 1 100%;order:4;margin-left:0}}

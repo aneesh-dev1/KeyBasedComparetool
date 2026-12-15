@@ -3803,3 +3803,215 @@ loadDiagnostics=async function(){
   if(node.matches('input[type=date]'))enhance(node);else node.querySelectorAll?.('input[type=date]').forEach(enhance);
  }}).observe(document.body,{childList:true,subtree:true});
 }
+
+// Comments & findings: write a comment against a column, a key, or one key in one column; classify it; and edit or
+// delete it later. The original form (#noteTarget, #noteStatus, #noteComment, #saveNote) stays the source of truth,
+// so the analysis table's Comment buttons keep working; this block dresses it and adds the saved-comment cards.
+{
+ const panel=$('analysisPanel'),comments=panel?.querySelector('.review-comments');
+ if(comments&&$('noteTarget')&&$('noteStatus')){
+  const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
+  const KINDS=[['Needs investigation','circle-alert','is-amber'],['Expected','check','is-cyan'],['Resolved','circle-check','is-green']];
+  // Two choices: a column, or a key. Beside them a sentence says what the comment covers; for a key it carries the
+  // choice between all of the key's columns and just the column in view.
+  const SCOPES=[['column','Column','Every mismatching key in the column in view'],['key','Key','The selected key']];
+  const IST={timeZone:'Asia/Kolkata'};
+  const stamp=at=>at?new Date(at*1000).toLocaleString(undefined,{...IST,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' IST':'';
+  const same=(a,b)=>a.column===b.column&&JSON.stringify(a.key)===JSON.stringify(b.key);
+  comments.classList.add('ds-comments');
+  // 1. What the comment is about: a segmented choice in place of the select.
+  const scope=make('div','ds-note-scope');scope.setAttribute('role','radiogroup');scope.setAttribute('aria-label','Comment on');
+  const setTarget=value=>{$('noteTarget').value=value;$('noteTarget').dispatchEvent(new Event('change',{bubbles:true}));sync();};
+  const scopeButtons=SCOPES.map(([value,label,hint])=>{const button=make('button','ds-note-seg',label);button.type='button';button.dataset.value=value;button.title=hint;button.setAttribute('role','radio');
+   button.addEventListener('click',()=>setTarget(value==='key'&&keyReach==='one'&&$('analysisColumn').value?'cell':value));scope.append(button);return button;});
+  // The reach sentence: "Every mismatching key in status", or "A000123 in [all columns | status only]".
+  let keyReach='all';
+  const reach=make('div','ds-note-reach'),reachLead=make('span','ds-note-reach-lead'),reachToken=make('span','ds-note-token');
+  const reachSwitch=make('div','ds-note-reach-switch');reachSwitch.setAttribute('role','radiogroup');reachSwitch.setAttribute('aria-label','Key comment covers');
+  const reachButtons=[['all','all columns'],['one','']].map(([value,label])=>{const button=make('button','ds-note-reach-opt',label);button.type='button';button.dataset.value=value;button.setAttribute('role','radio');
+   button.addEventListener('click',()=>{keyReach=value;setTarget(value==='one'?'cell':'key');});reachSwitch.append(button);return button;});
+  reach.append(reachLead,reachToken,reachSwitch);
+  const scopeRow=make('div','ds-note-scope-row');scopeRow.append(scope,reach);
+  // 2. How it's classified: three tone pills in place of the select.
+  const kinds=make('div','ds-note-kinds');kinds.setAttribute('role','radiogroup');kinds.setAttribute('aria-label','Classification');
+  const kindButtons=KINDS.map(([value,glyph,tone])=>{const button=make('button','ds-note-kind '+tone);button.type='button';button.dataset.value=value;button.setAttribute('role','radio');
+   button.append(lucideNode(glyph),make('span','',value));button.addEventListener('click',()=>{$('noteStatus').value=value;$('noteStatus').dispatchEvent(new Event('input',{bubbles:true}));sync();});kinds.append(button);return button;});
+  const targetLabel=$('noteTarget').closest('label');targetLabel.classList.add('ds-note-hidden');targetLabel.before(scopeRow);
+  // The segmented choice says what the comment is about, so the "Comment applies to…" line goes; its hint for an
+  // incomplete choice shows beside the Save button instead.
+  $('noteScope')?.classList.add('ds-note-hidden');
+  const controls=$('noteComment').closest('.preview-controls');controls.classList.add('ds-note-composer');
+  $('noteStatus').closest('.tu-select')?.classList.add('ds-note-hidden');$('noteStatus').classList.add('ds-note-hidden');
+  controls.prepend(kinds);
+  $('noteComment').placeholder='What did you find? For example: the new system maps PENDING to OPEN.';
+  // 3. Actions: save (or update), delete when the comment exists, and a line that says which.
+  const actions=make('div','ds-note-actions'),editing=make('p','ds-note-editing'),remove=make('button','ds-note-delete');
+  remove.type='button';remove.append(lucideNode('trash-2'),make('span','','Delete comment'));remove.hidden=true;
+  $('saveNote').classList.add('ds-note-save');actions.append(editing,remove,$('saveNote'));controls.append(actions);
+  const counter=make('span','ds-note-count');$('noteComment').after(counter);
+  const current=()=>{const target=selectedCommentTarget();return (analysisNotesCache||[]).find(note=>same(note,target));};
+  function sync(){
+   const target=$('noteTarget').value,status=$('noteStatus').value,existing=current();
+   const keyish=target==='key'||target==='cell',column=$('analysisColumn').value;
+   for(const button of scopeButtons){const on=button.dataset.value===(keyish?'key':target);button.classList.toggle('is-on',on);button.setAttribute('aria-checked',String(on));}
+   const keyValue=$('analysisKey').value,keyText=keyValue===''?'':job.keys.length===1?keyValue:JSON.parse(keyValue).join(' / ');
+   if(target==='cell')keyReach='one';else if(target==='key')keyReach='all';
+   reach.classList.toggle('is-muted',keyish?!keyText:!column);
+   if(!keyish){reachLead.textContent=column?'Every mismatching key in':'Pick a column to comment on';reachToken.textContent=column;reachToken.hidden=!column;reachSwitch.hidden=true;}
+   else if(!keyText){reachLead.textContent='Pick a key in the table to comment on it';reachToken.hidden=true;reachSwitch.hidden=true;}
+   else{reachLead.textContent='';reachToken.textContent=keyText;reachToken.hidden=false;reachSwitch.hidden=false;
+    reachButtons[1].textContent=column?`${column} only`:'';reachButtons[1].hidden=!column;
+    for(const button of reachButtons){const on=button.dataset.value===keyReach||!column;button.classList.toggle('is-on',on&&!button.hidden);button.setAttribute('aria-checked',String(on));}
+    reachSwitch.dataset.lead='in';}
+   for(const button of kindButtons){const on=button.dataset.value===status;button.classList.toggle('is-on',on);button.setAttribute('aria-checked',String(on));}
+   $('saveNote').textContent=existing?'Update comment':'Save comment';
+   remove.hidden=!existing;
+   editing.textContent=$('saveNote').disabled?($('noteScope')?.textContent||''):existing?`Editing the saved comment · last changed ${stamp(existing.updated)}`:'';
+   counter.textContent=`${$('noteComment').value.length.toLocaleString()} / 2,000`;
+  }
+  $('noteComment').addEventListener('input',sync);$('noteStatus').addEventListener('change',sync);
+  const fillBefore=fillCommentEditor;fillCommentEditor=function(...args){const result=fillBefore.apply(this,args);sync();return result;};
+  const scopeBefore=renderCommentScope;renderCommentScope=function(...args){const result=scopeBefore.apply(this,args);sync();return result;};
+  async function refreshAfterChange(){await loadNotes();await loadAnalysis();job=await api(endpoint());renderExports();fillCommentEditor();}
+  remove.addEventListener('click',()=>{const note=current();confirmDelete(remove,note,note&&list.querySelector(`[data-note="${CSS.escape(JSON.stringify([note.column,note.key]))}"]`));});
+  // Motion answers the action: the question slides in beside the button, and a deleted card folds away before the
+  // list refreshes. Reduced motion skips both.
+  const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const EASE='cubic-bezier(.33,1,.68,1)';
+  function foldAway(card){
+   if(still()||!card)return Promise.resolve();
+   const height=card.offsetHeight;card.style.overflow='hidden';
+   return card.animate([{height:height+'px',opacity:1,transform:'none'},{height:height+'px',opacity:0,transform:'translateX(12px)',offset:.45},{height:'0px',opacity:0,paddingTop:0,paddingBottom:0,marginTop:'-8px',borderWidth:0}],{duration:420,easing:EASE,fill:'forwards'}).finished.catch(()=>{});
+  }
+  // Deleting asks once, in place: the button turns into "Delete this comment? Delete / Keep".
+  function confirmDelete(anchor,note,card){
+   if(!note)return;
+   const ask=make('span','ds-note-confirm');ask.setAttribute('role','group');ask.setAttribute('aria-label','Confirm delete');
+   const yes=make('button','ds-note-confirm-yes','Delete'),no=make('button','ds-note-confirm-no','Keep');yes.type=no.type='button';
+   ask.append(make('span','','Delete this comment?'),yes,no);anchor.hidden=true;anchor.after(ask);yes.focus();
+   if(!still())ask.animate([{opacity:0,transform:'translateX(10px)'},{opacity:1,transform:'none'}],{duration:220,easing:EASE});
+   const done=()=>{const finish=()=>{ask.remove();anchor.hidden=false;anchor.focus();};
+    if(still())return finish();ask.animate([{opacity:1},{opacity:0,transform:'translateX(10px)'}],{duration:160,easing:EASE}).finished.then(finish,finish);};
+   no.addEventListener('click',done);ask.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();done();}});
+   yes.addEventListener('click',async()=>{yes.disabled=no.disabled=true;
+    try{await api(endpoint('/annotations'),{column:note.column,key:note.key},'DELETE');await foldAway(card);await refreshAfterChange();ask.remove();}
+    catch(error){showError(error);yes.disabled=no.disabled=false;done();}});
+  }
+  // Saved comments: one card each, newest first, with Edit and Delete.
+  const list=make('div','ds-note-list');$('analysisNotes').after(list);$('analysisNotes').classList.add('ds-note-hidden');
+  const saved=comments.querySelector('.saved-review-notes');
+  function renderCards(){
+   const notes=[...(analysisNotesCache||[])].sort((a,b)=>(b.updated||0)-(a.updated||0));
+   saved?.querySelector('summary')&&(saved.querySelector('summary').textContent=notes.length?`Saved comments (${notes.length.toLocaleString()})`:'Saved comments');
+   if(saved&&notes.length&&!saved.dataset.touched)saved.open=true;
+   if(!notes.length){list.replaceChildren(make('p','ds-note-empty','No comments yet. Choose what the comment is about, classify it and save it; it appears here and in the reports.'));return;}
+   list.replaceChildren(...notes.slice(0,100).map(note=>{
+    const [,glyph,tone]=KINDS.find(kind=>kind[0]===note.status)||['','message-square-text','is-muted'];
+    const card=make('article','ds-note-card '+tone),mark=make('span','ds-note-mark'),body=make('div','ds-note-body'),head=make('div','ds-note-head');
+    card.dataset.note=JSON.stringify([note.column,note.key]);
+    mark.append(lucideNode(glyph));
+    const where=note.column&&note.key?`${note.column} · ${job.keys.map((k,i)=>`${k} ${note.key[i]}`).join(', ')}`:note.column?`Column ${note.column} · all keys`:`Key ${job.keys.map((k,i)=>`${k} ${note.key[i]}`).join(', ')} · all columns`;
+    head.append(make('strong','',note.status),make('span','ds-note-where',where),make('time','ds-note-time',stamp(note.updated)));
+    body.append(head,make('p','ds-note-text',note.comment||'No comment text.'));
+    const tools=make('div','ds-note-tools'),edit=make('button','ds-note-icon'),del=make('button','ds-note-icon is-danger');edit.type=del.type='button';
+    edit.append(lucideNode('pencil'));edit.setAttribute('aria-label',`Edit the comment on ${where}`);edit.title='Edit';
+    del.append(lucideNode('trash-2'));del.setAttribute('aria-label',`Delete the comment on ${where}`);del.title='Delete';
+    edit.addEventListener('click',()=>editInline(card,note,where));
+    del.addEventListener('click',()=>confirmDelete(del,note,card));
+    tools.append(edit,del);card.append(mark,body,tools);return card;
+   }));
+  }
+  // Editing happens in the card itself: the text becomes a field with the classification pills above it, and
+  // Save or Cancel put it back. Nothing moves up to the composer.
+  function editInline(card,note,where){
+   if(card.classList.contains('is-editing'))return;
+   card.classList.add('is-editing');
+   const body=card.querySelector('.ds-note-body'),tools=card.querySelector('.ds-note-tools'),view=[...body.children];
+   let status=note.status;
+   const form=make('div','ds-note-inline'),pills=make('div','ds-note-kinds');pills.setAttribute('role','radiogroup');pills.setAttribute('aria-label','Classification');
+   const pillButtons=KINDS.map(([value,glyph,tone])=>{const button=make('button','ds-note-kind '+tone);button.type='button';button.dataset.value=value;button.setAttribute('role','radio');
+    button.append(lucideNode(glyph),make('span','',value));button.addEventListener('click',()=>{status=value;paint();});pills.append(button);return button;});
+   const field=make('textarea','ds-note-field');field.maxLength=2000;field.rows=3;field.value=note.comment||'';field.setAttribute('aria-label',`Comment on ${where}`);
+   const foot=make('div','ds-note-inline-foot'),count=make('span','ds-note-count'),cancel=make('button','ds-note-cancel','Cancel'),save=make('button','primary ds-note-inline-save','Save changes');
+   cancel.type=save.type='button';foot.append(count,cancel,save);
+   form.append(make('span','ds-note-where',where),pills,field,foot);
+   function paint(){for(const button of pillButtons){const on=button.dataset.value===status;button.classList.toggle('is-on',on);button.setAttribute('aria-checked',String(on));}
+    const [,glyph,tone]=KINDS.find(kind=>kind[0]===status);card.className='ds-note-card is-editing '+tone;card.querySelector('.ds-note-mark').replaceChildren(lucideNode(glyph));
+    count.textContent=`${field.value.length.toLocaleString()} / 2,000`;}
+   field.addEventListener('input',paint);
+   const close=()=>{form.remove();body.append(...view);tools.hidden=false;card.classList.remove('is-editing');renderCards();};
+   cancel.addEventListener('click',close);
+   form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();close();}if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)){event.preventDefault();save.click();}});
+   save.addEventListener('click',async()=>{save.disabled=cancel.disabled=true;save.textContent='Saving…';
+    try{await api(endpoint('/annotations'),{column:note.column,key:note.key,status,comment:field.value});await refreshAfterChange();}
+    catch(error){showError(error);save.disabled=cancel.disabled=false;save.textContent='Save changes';}});
+   tools.hidden=true;body.replaceChildren(form);paint();
+   if(!still())form.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:200,easing:EASE});
+   field.focus();field.setSelectionRange(field.value.length,field.value.length);
+  }
+  saved?.addEventListener('toggle',()=>{saved.dataset.touched='1';});
+  const loadBefore=loadNotes;loadNotes=async function(...args){const result=await loadBefore.apply(this,args);renderCards();sync();return result;};
+  sync();
+ }
+}
+
+// Analysis page: the comparison's own heading is the page's title row ("Analysis", the files and keys under it, the
+// run time and Export on the right), so the separate page title and the icon go and the verdict card starts higher.
+// The verdict card says whether the files match, so the heading doesn't repeat it.
+{
+ const sync=()=>document.body.classList.toggle('is-results-view',typeof currentView!=='undefined'&&currentView==='results');
+ const goBefore=goView;goView=async function(...args){const result=await goBefore.apply(this,args);sync();return result;};
+ const renderBefore=renderSummary;renderSummary=function(...args){const result=renderBefore.apply(this,args);if($('resultTitle'))$('resultTitle').textContent='Analysis';sync();return result;};
+ sync();
+}
+
+// The mismatch drawer offers two views, Mismatches and Patterns. The Keys tab is gone; in its place one control beside
+// the tabs finds a key. Its left part takes the key value; its right part says where to look: every column the key
+// differs in, or only the column the drawer was opened on. While a key is open the control holds it, and its clear
+// button returns to that column.
+{
+ const toolbar=document.querySelector('#analysisDrawer .ds-mismatch-toolbar'),byKey=$('analysisByKey');
+ if(toolbar&&byKey&&$('analysisSearch')){
+  byKey.hidden=true;
+  const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
+  const form=make('form','ds-key-find');form.setAttribute('role','search');
+  const field=make('div','ds-key-field'),input=make('input'),clear=make('button','ds-key-clear');
+  input.type='search';input.autocomplete='off';input.spellcheck=false;
+  clear.type='button';clear.append(lucideNode('x'));
+  field.append(lucideNode('search'),input,clear);
+  const scope=make('div','ds-key-scope');scope.setAttribute('role','radiogroup');
+  const scopeLead=make('span','ds-key-scope-lead','in');
+  let home='',reach='all';
+  const options=[['all','all columns'],['one','']].map(([value,label])=>{const button=make('button','ds-key-scope-opt',label);button.type='button';button.dataset.value=value;button.setAttribute('role','radio');
+   button.addEventListener('click',()=>{reach=value;if($('analysisKey').value){applyReach();analysisOffset=0;loadAnalysis();}else sync();});return button;});
+  scope.append(scopeLead,...options);
+  form.append(field,scope);
+  toolbar.insertBefore(form,$('analysisReset'));
+  const names=()=>(typeof job!=='undefined'&&job?.keys)||[];
+  const applyReach=()=>{const one=reach==='one'&&home;$('analysisMode').value=one?'columns':'keys';$('analysisColumn').value=one?home:'';};
+  form.addEventListener('submit',event=>{event.preventDefault();const text=input.value.trim();if(!text)return;
+   const keys=names(),parts=keys.length>1?text.split('/').map(part=>part.trim()):[text];
+   if(parts.length!==keys.length){showError(`Enter all ${keys.length} key values, separated by /. For example: ${keys.join(' / ')}.`);return;}
+   keys.forEach((name,i)=>{const part=$('analysisKeyPart'+i);if(part)part.value=parts[i];});applyReach();
+   $('analysisSearch').click();input.blur();});
+  clear.addEventListener('click',()=>{selectAnalysisKey(null);input.value='';$('analysisMode').value='columns';$('analysisColumn').value=home;analysisOffset=0;loadAnalysis();input.focus();});
+  function sync(){
+   const keys=names(),mode=$('analysisMode').value,column=$('analysisColumn').value,key=$('analysisKey').value;
+   form.hidden=mode==='patterns'||!keys.length;
+   const label=keys.length>1?keys.join(' / '):keys[0]||'key';input.placeholder=`Find ${label}`;input.setAttribute('aria-label',`Find a key by ${label}`);
+   if(document.activeElement!==input)input.value=key?(keys.length>1?JSON.parse(key).join(' / '):key):'';
+   if(mode==='columns'&&column&&!key)home=column;
+   if(key)reach=column?'one':'all';
+   form.classList.toggle('is-open',!!key);clear.hidden=!key;clear.setAttribute('aria-label',home?`Clear the key and return to ${home}`:'Clear the key');clear.title=clear.getAttribute('aria-label');
+   scope.hidden=!home;scope.setAttribute('aria-label',key?'Columns shown for this key':'Where to look for the key');
+   options[1].textContent=home;
+   for(const button of options){const on=button.dataset.value===reach;button.classList.toggle('is-on',on);button.setAttribute('aria-checked',String(on));}
+   // The control names the open key and its columns, so the selection line steps aside.
+   toolbar.querySelector('.ds-mismatch-where')?.classList.toggle('is-replaced',!!key);
+   // With Keys gone, one key's changes count as the Mismatches view.
+   if(mode==='keys')$('analysisByColumn').setAttribute('aria-pressed','true');
+  }
+  const before=analysisContext;analysisContext=function(...args){const result=before.apply(this,args);sync();return result;};
+  sync();
+ }
+}

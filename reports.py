@@ -13,7 +13,7 @@ import zipfile
 from decimal import Decimal, InvalidOperation
 from dataclasses import dataclass
 
-REPORT_VERSION = 15
+REPORT_VERSION = 16
 # Report times are India Standard Time (UTC+5:30), labelled IST.
 from datetime import timedelta as _timedelta, timezone as _timezone
 IST = _timezone(_timedelta(hours=5, minutes=30), 'IST')
@@ -74,8 +74,30 @@ def column_stats(summary):
             for name, count in sorted(summary['changed_cells_by_column'].items(), key=lambda item: (-item[1], item[0]))]
 
 
-def percent(value):
-    return 'N/A' if value is None else f'{value:.4f}%'
+def percent(value, places=4):
+    """A percentage as the app shows it: a value that isn't exactly 100 or 0 never displays as 100% or 0%
+    (99.99999 is '>99.9999%', 0.00001 is '<0.0001%')."""
+    if value is None:
+        return 'N/A'
+    text, step = f'{value:.{places}f}', 10 ** -places
+    if value < 100 and float(text) >= 100:
+        return f'>{100 - step:.{places}f}%'
+    if value > 0 and float(text) <= 0:
+        return f'<{step:.{places}f}%'
+    return text + '%'
+
+
+def percent_number(value, places=4):
+    """A percentage as a spreadsheet number: rounded, but a value that isn't exactly 100 or 0 stays just inside
+    (99.99999 is 99.9999, not 100), so a run with differences never reads as a perfect match."""
+    if value is None:
+        return 'N/A'
+    rounded, step = round(value, places), 10 ** -places
+    if value < 100 and rounded >= 100:
+        return round(100 - step, places)
+    if value > 0 and rounded <= 0:
+        return step
+    return rounded
 
 
 def source_labels(summary):
@@ -251,7 +273,7 @@ def donut_svg(slices, total, esc, label="mismatched cells", description="Mismatc
     out = '<svg class="donut" viewBox="0 0 200 200" role="img" aria-label="' + esc(description + ': ' + '; '.join(f'{name}: {count:,}' for name, count, _ in slices)) + '">'
     start = -math.pi / 2
     for name, count, colour in slices:
-        tip = f'<title>{esc(name)}: {count:,} {esc(label)} ({100 * count / total:.2f}%)</title>'
+        tip = f'<title>{esc(name)}: {count:,} {esc(label)} ({percent(100 * count / total, 2)})</title>'
         if count == total:
             out += f'<circle class="slice {colour}" cx="100" cy="100" r="96">{tip}</circle>'
             continue
@@ -359,7 +381,7 @@ def make_summary_html(summary):
         out += '<div class="keybar" role="img" aria-label="' + esc('; '.join(f'{label}: {count:,}' for _, label, count, _ in groups)) + '">' + ''.join(
             f'<span class="{css}" data-grow="{count}" title="{esc(label)}: {count:,}"></span>' for css, label, count, _ in groups if count) + '</div>'
     out += '<dl class="figures">' + ''.join(
-        f'<div><dt><span class="dot {css}"></span>{label}</dt><dd>{count:,}<small>' + (f'{100 * count / all_keys:.2f}% of all keys' if all_keys else note) + '</small></dd></div>'
+        f'<div><dt><span class="dot {css}"></span>{label}</dt><dd>{count:,}<small>' + (f'{percent(100 * count / all_keys, 2)} of all keys' if all_keys else note) + '</small></dd></div>'
         for css, label, count, note in groups) + '</dl>'
     out += '<div class="sources">'
     for label, side, name in (('File 1', 'left', files[0]), ('File 2', 'right', files[1])):
@@ -584,7 +606,7 @@ def export_excel(report, destination, notify=lambda message: None, max_rows=None
     def toc():
         yield ['Column', 'DifferenceCount', 'Mismatch %', 'Match %', 'Link', 'Comments']
         for name,count,mismatch,match in stats:
-            yield [name,count,round(mismatch,4) if mismatch is not None else 'N/A',round(match,4) if match is not None else 'N/A',Link('View',mapped[name]) if count else 'No differences' if summary.get('matched_keys') else 'No matched rows',column_notes.get(name,'')]
+            yield [name,count,percent_number(mismatch),percent_number(match),Link('View',mapped[name]) if count else 'No differences' if summary.get('matched_keys') else 'No matched rows',column_notes.get(name,'')]
     def summary_sheet():
         yield ['Metric','Value']
         yield ['File 1',source_labels(summary)[0]]
@@ -592,7 +614,7 @@ def export_excel(report, destination, notify=lambda message: None, max_rows=None
         yield ['Rows matched',summary.get('matched_keys',0)]
         yield ['Columns with differences',len(columns)]
         yield ['Columns with 100% match',len(stats)-len(columns) if summary.get('matched_keys') else 'N/A']
-        yield ['Overall match %',round(sum(row[3] for row in stats)/len(stats),4) if stats and summary.get('matched_keys') else 'N/A']
+        yield ['Overall match %',percent_number(sum(row[3] for row in stats)/len(stats)) if stats and summary.get('matched_keys') else 'N/A']
         yield ['Rate basis','Matched keys only; after exclusions and value overrides. One-sided keys are reported separately.']
         yield ['Types','CSV fields are text; Excel uses stored cell values; Parquet values follow its schema. Configured value rules may accept textual differences. Keys stay exact.']
         if summary.get('ignore_key_containers'):
@@ -827,7 +849,7 @@ def project_signoff_html(project, progress, latest, signoff, attachments, notes=
     out += ('<section class="block" id="summary"><div class="verdict"><p class="rate">' + percent(rate)
             + f'<small>Overall cell match in round {last["n"]}, the round signed off</small></p><div><span class="state {state_class}">{state}</span><p class="verdict-text">{sentence}</p></div></div>')
     figures = [('Rounds', f'{len(rounds):,}', 'From first sample to sign-off'),
-               ('Keys checked', f'{last["keys_checked"]:,}', 'All keys' if population and last['keys_checked'] >= population else (f'{100 * last["keys_checked"] / population:.2f}% of {population:,}' if population else 'In the last round')),
+               ('Keys checked', f'{last["keys_checked"]:,}', 'All keys' if population and last['keys_checked'] >= population else (f'{percent(100 * last["keys_checked"] / population, 2)} of {population:,}' if population else 'In the last round')),
                ('Mismatching columns', f'{last["mismatching"]:,}', 'At sign-off'),
                ('Columns fixed', f'{fixed:,}', 'Over all rounds')]
     out += '<dl class="figures">' + ''.join(f'<div><dt>{label}</dt><dd>{value}<small>{note}</small></dd></div>' for label, value, note in figures) + '</dl>'
@@ -850,7 +872,7 @@ def project_signoff_html(project, progress, latest, signoff, attachments, notes=
         for item in reasons:
             share = 100 * item['cells'] / matched if matched else 0
             out += (f'<tr><td>{esc(item["column"])}</td><td class="num">{item["cells"]:,}<span class="share b{band_index(item["cells"], matched) if matched else 3}" data-share="{item["cells"] / largest:.4f}"><i></i></span></td>'
-                    f'<td class="num">{share:.4f}%</td><td>{esc(item["since"])}</td><td>{esc(item["reason"])}</td></tr>')
+                    f'<td class="num">{percent(share)}</td><td>{esc(item["since"])}</td><td>{esc(item["reason"])}</td></tr>')
         out += '</tbody></table></div>'
         if signoff['reasons'].get('keys'):
             out += (f'<div class="notice"><h2>Keys in only one file</h2><p>{last["left_only"]:,} keys only in File 1 and {last["right_only"]:,} only in File 2.</p>'
@@ -957,7 +979,7 @@ def _project_progress_html(project, progress, latest, attachments, notes, esc, s
     out += ('<section class="block" id="summary"><div class="verdict"><p class="rate">' + percent(rate)
             + f'<small>Overall cell match in round {last["n"]}, the latest round</small></p><div><span class="state is-{esc(status)}">{esc(label)}</span><p class="verdict-text">{sentence}</p></div></div>')
     figures = [('Rounds', f'{len(rounds):,}', 'So far'),
-               ('Keys checked', f'{last["keys_checked"]:,}', 'All keys' if all_keys else (f'{100 * last["keys_checked"] / population:.2f}% of {population:,}' if population else 'In the latest round')),
+               ('Keys checked', f'{last["keys_checked"]:,}', 'All keys' if all_keys else (f'{percent(100 * last["keys_checked"] / population, 2)} of {population:,}' if population else 'In the latest round')),
                ('Mismatching columns', f'{last["mismatching"]:,}', f'In round {last["n"]}'),
                ('Columns fixed', f'{fixed:,}', 'Over all rounds')]
     out += '<dl class="figures">' + ''.join(f'<div><dt>{name}</dt><dd>{value}<small>{note}</small></dd></div>' for name, value, note in figures) + '</dl>'
@@ -987,7 +1009,7 @@ def _project_progress_html(project, progress, latest, attachments, notes, esc, s
                 comment += ('<br>' if comment else '') + f'<small class="muted">{plural(note["cells"], "cell comment")}</small>'
             since = f'New in round {last["n"]}' if item['fresh'] else f'Round {item["since"]}'
             out += (f'<tr><td>{esc(item["column"])}</td><td class="num">{item["cells"]:,}<span class="share b{band_index(item["cells"], matched) if matched else 3}" data-share="{item["cells"] / largest:.4f}"><i></i></span></td>'
-                    f'<td class="num">{share:.4f}%</td><td>{since}</td><td>{comment or "<span class=muted>—</span>"}</td></tr>')
+                    f'<td class="num">{percent(share)}</td><td>{since}</td><td>{comment or "<span class=muted>—</span>"}</td></tr>')
         out += '</tbody></table></div>'
     else:
         out += f'<p class="lede">No column mismatches in round {last["n"]}.</p>'

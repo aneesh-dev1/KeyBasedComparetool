@@ -342,6 +342,8 @@ function renderSummary() {
   $('duplicateDownload').hidden=!duplicates;$('duplicateDownload').href=downloadUrl('duplicate_keys.csv');
   if(duplicates){$('resultTitle').textContent='Comparison complete — duplicate keys found';$('scopeSummary').textContent+=` Warning: ${number(s.left_duplicate_rows_skipped||0)} File 1 rows and ${number(s.right_duplicate_rows_skipped||0)} File 2 rows skipped as duplicates. Kept the ${s.duplicate_policy||'first'} source occurrence per key. Download the duplicate audit for details.`;}
   if(s.review_revision){const r=s.review_revision;$('scopeSummary').textContent+=` Review revision: ${number(r.original_mismatches)} original mismatches · ${number(r.accepted_by_rules)} accepted · ${number(r.excluded_from_scope)} excluded · ${number(r.remaining_mismatches)} remaining.`;}
+  // The routine scope counts aren't shown; the line stays only for a warning (duplicate keys, a review revision).
+  {const line=$('scopeSummary'),warnings=line.textContent.split(/(?= Warning: | Review revision: )/).slice(1).join('').trim();line.textContent=warnings;line.hidden=!warnings;}
   $('duration').textContent=`${s.elapsed_seconds.toFixed(s.elapsed_seconds<1?3:1)} seconds`;
   $('metrics').replaceChildren();
   for(const [label,value,style] of [['Equal keys',s.equal_rows,'accent'],['Unequal keys',s.changed_rows,'amber'],['Changed cells',s.changed_cells,'amber'],['Only in File 1',s.left_only,''],['Only in File 2',s.right_only,'']]) {
