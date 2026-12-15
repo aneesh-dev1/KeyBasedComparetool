@@ -2464,3 +2464,143 @@ body.is-results-view.enterprise-ui #results .analysis-heading-copy>:not(.analysi
 #analysisDrawer.ds-mismatch .ds-key-scope-opt:focus-visible,#analysisDrawer.ds-mismatch .ds-key-clear:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
 @media (prefers-reduced-motion:reduce){#analysisDrawer.ds-mismatch .ds-key-find{transition:none}}
 @media (max-width:650px){#analysisDrawer.ds-mismatch .ds-key-find{flex:1 1 100%;order:4;margin-left:0}}
+/* JSON comparison, one page: files, line up arrays, compare; then counts, the list of changes and the code view. */
+#jsonPanel.ds-json .ds-json-hidden{display:none!important}
+#jsonPanel.ds-json #json-array-pane[hidden]{display:block!important}
+#jsonPanel.ds-json .json-source-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px}
+#jsonPanel.ds-json .ds-json-files{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0}
+#jsonPanel.ds-json .ds-json-file{display:flex;align-items:center;gap:9px;min-width:0;height:40px;padding:0 14px 0 6px;border:1px solid #dbe5ea;border-radius:10px;background:#fff}
+#jsonPanel.ds-json .ds-json-file-mark{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:#002b40;color:#fff;font-size:12px;font-weight:700}
+#jsonPanel.ds-json .ds-json-file:nth-child(3) .ds-json-file-mark{background:#007b99}
+#jsonPanel.ds-json .ds-json-file strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#002b40;font-size:13.5px;font-weight:650}
+#jsonPanel.ds-json .ds-json-file-size{color:#7a8d99;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#jsonPanel.ds-json .ds-json-arrow{width:16px;height:16px;color:#7a8d99;flex:none}
+#jsonPanel.ds-json .json-array-setup{margin:0 0 14px;padding:18px 20px 8px;border:1px solid #dbe5ea;border-radius:12px;background:#fff}
+#jsonPanel.ds-json .ds-json-step-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:6px}
+#jsonPanel.ds-json .ds-json-step-head h3{margin:0;color:#002b40;font-size:15px;font-weight:650}
+#jsonPanel.ds-json .ds-json-step-head p{margin:4px 0 0;max-width:62ch;color:#5d7180;font-size:12.5px;line-height:1.5}
+#jsonPanel.ds-json #jsonDiscover{flex:none;height:30px;padding:0 12px;border:1px solid #dbe5ea;border-radius:8px;background:#fff;color:#3d5566;font-size:12.5px;font-weight:600}
+#jsonPanel.ds-json #jsonDiscover:hover{border-color:#b9cbd4;color:#002b40}
+#jsonPanel.ds-json #jsonArrayStatus:empty{display:none}
+#jsonPanel.ds-json #jsonArrayStatus{margin:8px 0;font-size:12.5px}
+#jsonPanel.ds-json .json-array-choice{grid-template-columns:minmax(0,1fr) minmax(200px,260px);gap:6px 16px;padding:12px 0;border-top:1px solid #edf2f5}
+#jsonPanel.ds-json .json-array-choice:first-child{border-top:0}
+#jsonPanel.ds-json .json-array-choice strong{color:#002b40;font-size:13.5px;font-weight:650;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+#jsonPanel.ds-json .json-array-choice div>small{margin-top:3px;color:#7a8d99;font-size:12px;font-variant-numeric:tabular-nums}
+#jsonPanel.ds-json .json-array-choice label{margin:0}
+#jsonPanel.ds-json .json-array-choice>small{grid-column:1/-1;margin:0;color:#7a8d99;font-size:12px}
+#jsonPanel.ds-json .json-array-choice.is-fixed select{opacity:.6}
+#jsonPanel.ds-json .json-advanced,#jsonPanel.ds-json .ds-json-source{margin:0;border-top:1px solid #edf2f5}
+#jsonPanel.ds-json .json-advanced>summary,#jsonPanel.ds-json .ds-json-source>summary{padding:12px 2px;color:#3d5566;font-size:13px;font-weight:600;cursor:pointer}
+#jsonPanel.ds-json .ds-json-source[open]>summary{color:#002b40}
+#jsonPanel.ds-json .ds-json-source .json-inputs{padding:0 0 14px}
+#jsonPanel.ds-json .ds-json-actions{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin:6px 0 4px;padding-top:14px;border-top:1px solid #edf2f5}
+#jsonPanel.ds-json .ds-json-actions #jsonStatus{margin:0;color:#5d7180;font-size:12.5px}
+#jsonPanel.ds-json .ds-json-actions #jsonCompare{min-width:150px}
+#jsonPanel.ds-json #jsonResult{margin-top:22px;padding-top:20px;border-top:2px solid #002b40}
+#jsonPanel.ds-json .enterprise-json-result-heading{align-items:flex-start}
+#jsonPanel.ds-json .ds-json-verdict{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}
+#jsonPanel.ds-json .ds-json-verdict h3{margin:0;color:#002b40;font-size:18px;font-weight:650}
+#jsonPanel.ds-json .ds-json-tally{display:flex;gap:6px}
+#jsonPanel.ds-json .ds-json-count{display:inline-flex;align-items:baseline;gap:5px;height:28px;padding:0 11px;border-radius:999px;font-size:12.5px;line-height:28px}
+#jsonPanel.ds-json .ds-json-count strong{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums}
+#jsonPanel.ds-json .ds-json-count.is-changed{background:#fff4ce;color:#7a5200}
+#jsonPanel.ds-json .ds-json-count.is-added{background:#e3f5e9;color:#1d6b3f}
+#jsonPanel.ds-json .ds-json-count.is-removed{background:#ffe9e5;color:#9b2c1f}
+#jsonPanel.ds-json .ds-json-count.is-zero{background:#f2f5f7;color:#8a9ba6}
+#jsonPanel.ds-json .ds-json-ledger{margin:16px 0 10px;border:1px solid #dbe5ea;border-radius:12px;background:#fff;overflow:hidden}
+#jsonPanel.ds-json .ds-json-ledger[hidden]{display:none}
+#jsonPanel.ds-json .ds-json-ledger-head{display:flex;align-items:baseline;gap:10px;padding:11px 16px;border-bottom:1px solid #edf2f5}
+#jsonPanel.ds-json .ds-json-ledger-head h4{margin:0;color:#002b40;font-size:13.5px;font-weight:650}
+#jsonPanel.ds-json .ds-json-ledger-note{color:#7a8d99;font-size:12px}
+#jsonPanel.ds-json .ds-json-changes{max-height:260px;margin:0;padding:4px;overflow:auto;list-style:none}
+#jsonPanel.ds-json .ds-json-change{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:16px;width:100%;min-height:38px;padding:6px 12px 6px 18px;border:0;border-radius:8px;background:none;text-align:left;font-family:inherit;cursor:pointer}
+#jsonPanel.ds-json .ds-json-change::before{content:"";position:absolute;left:7px;top:9px;bottom:9px;width:3px;border-radius:2px;background:#e0a400}
+#jsonPanel.ds-json .ds-json-change.is-added::before{background:#2f9e5b}
+#jsonPanel.ds-json .ds-json-change.is-removed::before{background:#d64532}
+#jsonPanel.ds-json .ds-json-change:hover{background:#f4f8fa}
+#jsonPanel.ds-json .ds-json-change.is-current{background:#e7f5f8;box-shadow:inset 0 0 0 1px #9fd2df}
+#jsonPanel.ds-json .ds-json-change:focus-visible{outline:2px solid #00a6ca;outline-offset:-2px}
+#jsonPanel.ds-json .ds-json-path{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0;color:#5d7180;font-size:12.5px}
+#jsonPanel.ds-json .ds-json-sep{color:#a9b8c1}
+#jsonPanel.ds-json .ds-json-leaf{color:#002b40;font-weight:650}
+#jsonPanel.ds-json .ds-json-value{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px}
+#jsonPanel.ds-json .ds-json-value code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#002b40}
+#jsonPanel.ds-json .ds-json-value .ds-json-old{color:#7a8d99;text-decoration:line-through;text-decoration-color:#c4cfd6}
+#jsonPanel.ds-json .ds-json-value svg{flex:none;width:13px;height:13px;color:#a9b8c1}
+#jsonPanel.ds-json .ds-json-word{flex:none;font-weight:650;color:#1d6b3f}
+#jsonPanel.ds-json .is-removed .ds-json-word{color:#9b2c1f}
+#jsonPanel.ds-json .ds-json-viewbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+#jsonPanel.ds-json .ds-json-switch{display:inline-flex!important;align-items:center;gap:8px;margin:0 0 0 auto!important;font-size:12.5px;font-weight:600;color:#3d5566;cursor:pointer}
+#jsonPanel.ds-json .ds-json-switch input{appearance:none;-webkit-appearance:none;position:relative;width:30px;height:18px;margin:0;border-radius:999px;background:#c9d6dd;cursor:pointer;transition:background-color .15s}
+#jsonPanel.ds-json .ds-json-switch input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,43,64,.25);transition:transform .15s}
+#jsonPanel.ds-json .ds-json-switch input:checked{background:#007b99}
+#jsonPanel.ds-json .ds-json-switch input:checked::after{transform:translateX(12px)}
+#jsonPanel.ds-json .ds-json-switch input:focus-visible{outline:2px solid #00a6ca;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){#jsonPanel.ds-json .ds-json-switch input,#jsonPanel.ds-json .ds-json-switch input::after{transition:none}}
+@media (max-width:700px){#jsonPanel.ds-json .json-source-bar{flex-direction:column;align-items:stretch}#jsonPanel.ds-json .ds-json-change{grid-template-columns:1fr;gap:4px}#jsonPanel.ds-json .json-array-choice{grid-template-columns:1fr}}
+#jsonPanel.ds-json .ds-json-switch input{flex:none;width:30px!important;height:18px!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important}
+#jsonPanel.ds-json .enterprise-json-result-heading>div:first-child{flex:1 1 auto;min-width:0}
+#jsonPanel.ds-json .enterprise-json-result-heading>.preview-controls{display:flex;flex:none;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin:0}
+#jsonPanel.ds-json .enterprise-json-result-heading>.preview-controls button{height:34px}
+/* JSON page, tighter: setup footer on one row, slimmer array rows, result header and change list. */
+#jsonPanel.ds-json .json-source-bar{margin:0 0 12px}
+#jsonPanel.ds-json .ds-json-file{height:36px}
+#jsonPanel.ds-json .ds-json-file-mark{width:24px;height:24px;font-size:11.5px}
+#jsonPanel.ds-json .json-array-setup{margin:0 0 4px;padding:12px 16px 4px}
+#jsonPanel.ds-json .ds-json-step-head{align-items:center;margin-bottom:2px}
+#jsonPanel.ds-json .ds-json-step-head p{margin-top:2px}
+#jsonPanel.ds-json .json-array-choice{padding:7px 0;gap:2px 16px}
+#jsonPanel.ds-json .json-array-choice>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;min-width:0}
+#jsonPanel.ds-json .json-array-choice div>small{margin:0}
+#jsonPanel.ds-json .json-array-choice select{height:32px;min-height:32px;padding-top:0;padding-bottom:0}
+#jsonPanel.ds-json .json-array-choice>small{margin-top:-2px}
+#jsonPanel.ds-json .ds-json-footer{display:flex;align-items:center;flex-wrap:wrap;gap:0 18px;padding-top:6px}
+#jsonPanel.ds-json .ds-json-footer>details{flex:none;border:0;margin:0}
+#jsonPanel.ds-json .ds-json-footer>details>summary{padding:8px 2px}
+#jsonPanel.ds-json .ds-json-footer>details[open]{order:2;flex:1 1 100%;margin-top:6px;padding-top:2px;border-top:1px solid #edf2f5}
+#jsonPanel.ds-json .ds-json-footer>.ds-json-actions{order:1;flex:1 1 auto;margin:0;padding:0;border:0}
+#jsonPanel.ds-json .ds-json-actions #jsonCompare{height:36px}
+#jsonPanel.ds-json #jsonResult{margin-top:12px;padding-top:12px}
+#jsonPanel.ds-json .enterprise-json-result-heading{align-items:center}
+#jsonPanel.ds-json .enterprise-json-result-heading p:empty{display:none}
+#jsonPanel.ds-json .ds-json-verdict h3{font-size:17px}
+#jsonPanel.ds-json .ds-json-count{height:24px;line-height:24px;padding:0 9px}
+#jsonPanel.ds-json .ds-json-ledger{margin:10px 0 8px}
+#jsonPanel.ds-json .ds-json-ledger-head{padding:7px 14px}
+#jsonPanel.ds-json .ds-json-changes{padding:2px 4px 4px;max-height:220px}
+#jsonPanel.ds-json .ds-json-change{min-height:30px;padding:3px 12px 3px 18px}
+#jsonPanel.ds-json .ds-json-change::before{top:7px;bottom:7px}
+#jsonPanel.ds-json .ds-json-viewbar{margin:0 0 8px;gap:6px}
+#jsonPanel.ds-json .ds-json-viewbar button{height:32px}
+#jsonPanel.ds-json .json-code-head strong{padding:7px 14px}
+#jsonPanel.ds-json #jsonResult>.compact-help{margin-top:6px}
+#jsonPanel.ds-json .json-advanced h3{margin:12px 0 2px;color:#002b40;font-size:13.5px;font-weight:650}
+#jsonPanel.ds-json .json-advanced p{margin:2px 0 8px;color:#5d7180;font-size:12.5px;line-height:1.5}
+#jsonPanel.ds-json .json-advanced #jsonRules .container-option{padding:6px 10px;margin:0 0 6px}
+#jsonPanel.ds-json .ds-json-step-head p{max-width:none}
+/* "Usage guidance" under the JSON setup is not shown. */
+#jsonPanel.ds-json>details.compact-help{display:none}
+/* JSON setup footer: tool buttons for the two sections, a readout of the array matching, then Compare. */
+#jsonPanel.ds-json .ds-json-footer{gap:4px 6px;margin-top:10px;padding:8px 0 0;border-top:1px solid #edf2f5}
+#jsonPanel.ds-json .ds-json-footer>details>summary.ds-json-tool{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:8px;color:#3d5566;font-size:13px;font-weight:600;list-style:none;cursor:pointer;user-select:none}
+#jsonPanel.ds-json .ds-json-tool::-webkit-details-marker{display:none}
+#jsonPanel.ds-json .ds-json-tool::marker{content:""}
+#jsonPanel.ds-json .ds-json-tool svg{width:15px;height:15px;color:#7a8d99;flex:none}
+#jsonPanel.ds-json .ds-json-tool:hover{background:#f2f6f8;color:#002b40}
+#jsonPanel.ds-json .ds-json-tool:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+#jsonPanel.ds-json details[open]>.ds-json-tool{background:#e7f5f8;color:#007b99}
+#jsonPanel.ds-json details[open]>.ds-json-tool svg{color:#007b99}
+#jsonPanel.ds-json .ds-json-tool .ds-json-tool-chevron{width:14px;height:14px;transition:transform .18s cubic-bezier(.33,1,.68,1)}
+#jsonPanel.ds-json details[open]>.ds-json-tool .ds-json-tool-chevron{transform:rotate(180deg)}
+#jsonPanel.ds-json .ds-json-tool-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#002b40;color:#fff;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+#jsonPanel.ds-json .ds-json-tool-badge[hidden]{display:none}
+#jsonPanel.ds-json .ds-json-footer>details[open]{margin-top:4px;padding:2px 10px 6px;border-top:0;border-left:2px solid #bfe0e8}
+#jsonPanel.ds-json .ds-json-footer>details[open]>summary.ds-json-tool{margin-left:-10px}
+#jsonPanel.ds-json .ds-json-actions{gap:12px}
+#jsonPanel.ds-json .ds-json-plan{margin:0 0 0 auto;color:#5d7180;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#jsonPanel.ds-json .ds-json-plan:empty{display:none}
+#jsonPanel.ds-json .ds-json-actions #jsonStatus:empty{display:none}
+#jsonPanel.ds-json .ds-json-actions #jsonCompare{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:0 18px}
+#jsonPanel.ds-json .ds-json-actions #jsonCompare svg{width:16px;height:16px}
+@media (prefers-reduced-motion:reduce){#jsonPanel.ds-json .ds-json-tool .ds-json-tool-chevron{transition:none}}

@@ -4015,3 +4015,126 @@ loadDiagnostics=async function(){
   sync();
  }
 }
+
+// JSON comparison as one page instead of three tabs: the two files, how arrays line up (found as soon as the files
+// load), then Compare. The result opens with its counts and a list of every change, named by a readable path
+// (accounts › id A1 › owner › region) and jumping the side-by-side view to it. The original inputs, rules and
+// exports are untouched; the JSON text sits in a collapsed "View or edit the JSON".
+{
+ const panel=$('jsonPanel'),setup=panel?.querySelector('.json-array-setup');
+ if(panel&&setup&&$('jsonCompare')&&typeof prepareJsonView==='function'){
+  const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
+  panel.classList.add('ds-json');
+  panel.querySelector('.enterprise-json-toolbar')?.classList.add('ds-json-hidden');
+  // 1. The files: two named chips and their sizes, with Change files.
+  const bar=panel.querySelector('.json-source-bar'),strip=make('div','ds-json-files');
+  const chip=n=>{const box=make('div','ds-json-file'),mark=make('span','ds-json-file-mark',String(n)),name=make('strong',''),size=make('span','ds-json-file-size');box.append(mark,name,size);return {box,name,size};};
+  const one=chip(1),two=chip(2),arrow=lucideNode('arrow-right');arrow.classList.add('ds-json-arrow');
+  strip.append(one.box,arrow,two.box);
+  if(bar){bar.prepend(strip);$('jsonSourceFiles')?.classList.add('ds-json-hidden');}
+  const kb=bytes=>bytes<1024?`${bytes} B`:bytes<1048576?`${(bytes/1024).toFixed(1)} KB`:`${(bytes/1048576).toFixed(1)} MB`;
+  const syncFiles=()=>{const names=($('jsonSourceFiles')?.textContent||'').split(' ↔ ');
+   one.name.textContent=names[0]||'File 1';two.name.textContent=names[1]||'File 2';
+   one.size.textContent=kb(new Blob([$('jsonLeft').value]).size);two.size.textContent=kb(new Blob([$('jsonRight').value]).size);};
+  // 2. How arrays line up.
+  const head=make('div','ds-json-step-head'),title=make('h3','','Line up arrays'),lead=make('p','','Match items by a field, so a reordered array isn’t reported as changed. Arrays without a choice are compared by position.');
+  const titles=make('div','');titles.append(title,lead);head.append(titles,$('jsonDiscover'));
+  setup.querySelector('h3')?.classList.add('ds-json-hidden');setup.querySelector('p:not([id])')?.classList.add('ds-json-hidden');
+  setup.prepend(head);$('jsonDiscover').textContent='Scan again';
+  panel.querySelector('.json-advanced>summary').textContent='More array rules';
+  // 3. The JSON text, out of the way until wanted.
+  const source=make('details','ds-json-source'),sourceSummary=make('summary','','View or edit the JSON');source.append(sourceSummary,panel.querySelector('.json-inputs'));
+  const actions=make('div','ds-json-actions');actions.append($('jsonStatus'),$('jsonCompare'));
+  // One footer row: the two collapsed sections on the left, Compare on the right. An opened section drops below it.
+  const footer=make('div','ds-json-footer'),advancedBox=panel.querySelector('.json-advanced');advancedBox.before(footer);footer.append(advancedBox,source,actions);
+  // The two sections open from quiet tool buttons: an icon, the name, a chevron that turns, and for array rules a
+  // count of the rules set. Beside Compare, one line says how the arrays will be matched.
+  const tool=(details,glyph,text)=>{const summary=details.querySelector('summary'),label=make('span','ds-json-tool-label',text),badge=make('span','ds-json-tool-badge');badge.hidden=true;
+   const chevron=lucideNode('chevron-down');chevron.classList.add('ds-json-tool-chevron');summary.replaceChildren(lucideNode(glyph),label,badge,chevron);summary.classList.add('ds-json-tool');return badge;};
+  const rulesBadge=tool(advancedBox,'sliders-horizontal','Array rules');const rulesHeading=advancedBox.querySelector('h3');if(rulesHeading)rulesHeading.textContent='Rules for specific arrays';tool(source,'braces','View or edit JSON').remove();
+  const plan=make('p','ds-json-plan');actions.prepend(plan);
+  $('jsonCompare').replaceChildren(lucideNode('git-compare-arrows'),make('span','','Compare JSON'));
+  const label=path=>path==='$'?'the root array':path.replace(/^\$\./,'');
+  function syncPlan(){
+   const keyed=jsonRules.filter(rule=>rule.mode==='keyed'),unordered=jsonRules.filter(rule=>rule.mode==='unordered');
+   rulesBadge.hidden=!jsonRules.length;rulesBadge.textContent=String(jsonRules.length);rulesBadge.title=`${jsonRules.length} array rule${jsonRules.length===1?'':'s'} set`;
+   const ignore=$('jsonDefault').value==='unordered';
+   if(keyed.length===1)plan.textContent=`Matching ${label(keyed[0].path)} by ${keyed[0].field}`;
+   else if(keyed.length>1)plan.textContent=`Matching ${keyed.length} arrays by key`;
+   else if(unordered.length||ignore)plan.textContent='Some arrays ignore order';
+   else plan.textContent=jsonArrays.length?'Arrays compared by position':'';
+   if(keyed.length&&(keyed.length+unordered.length)<jsonArrays.length&&!ignore)plan.textContent+=', others by position';
+  }
+  $('jsonDefault').addEventListener('change',syncPlan);
+  // "Comparing…" and failures show beside Compare in place of the readout; "Comparison complete" is left to the results.
+  const status=$('jsonStatus'),syncStatus=()=>{const text=status.textContent.trim(),show=!!text&&!/^Comparison complete/.test(text);status.classList.toggle('ds-json-hidden',!show);plan.classList.toggle('ds-json-hidden',show);};
+  new MutationObserver(syncStatus).observe(status,{childList:true,characterData:true,subtree:true});syncStatus();
+  const loadBefore=loadUnifiedJson;loadUnifiedJson=async function(...args){const result=await loadBefore.apply(this,args);syncFiles();if(/^Files loaded/.test($('jsonStatus').textContent))$('jsonStatus').textContent='';if(!panel.hidden&&$('jsonLeft').value&&$('jsonRight').value)$('jsonDiscover').click();return result;};
+  for(const id of ['jsonLeft','jsonRight'])$(id).addEventListener('input',syncFiles);
+  const rescanNote=()=>{if(/^Inputs changed/.test($('jsonArrayStatus').textContent))$('jsonArrayStatus').textContent='The JSON changed. Scan again to update the arrays.';};
+  for(const id of ['jsonLeft','jsonRight'])$(id).addEventListener('input',rescanNote);
+  const resetBefore=resetJsonDiscovery;resetJsonDiscovery=function(...args){const out=resetBefore.apply(this,args);rescanNote();return out;};
+  // Array rows: plain words for the choices and the counts.
+  const renderBefore=renderJsonArrayChoices;renderJsonArrayChoices=function(...args){const result=renderBefore.apply(this,args);
+   $('jsonArrayChoices').querySelectorAll('.json-array-choice').forEach((row,i)=>{const array=jsonArrays[i];if(!array)return;
+    const count=row.querySelector('div>small');if(count)count.textContent=`${array.left_items} → ${array.right_items} items`;
+    const label=row.querySelector('label');if(label?.firstChild?.nodeType===3)label.firstChild.textContent='';
+    for(const option of row.querySelectorAll('option')){if(option.value==='ordered')option.textContent='By position';else if(/^\d+$/.test(option.value))option.textContent=`Match by ${array.fields[Number(option.value)]}`;}
+    const note=row.querySelector(':scope>small');if(note){note.textContent='No field is unique in every item, so items are compared by position.';row.querySelector('select').disabled=true;row.classList.add('is-fixed');}
+   });
+   if(jsonArrays.length)$('jsonArrayStatus').textContent='';
+   syncPlan();
+   return result;};
+  // 4. The result: counts, then the list of changes.
+  const result=$('jsonResult'),band=make('div','ds-json-verdict'),tally=make('div','ds-json-tally');
+  const heading=result.querySelector('.enterprise-json-result-heading');(heading?.firstElementChild||heading)?.prepend(band);band.append($("jsonResultTitle"),tally);
+  $('jsonCounts')?.classList.add('ds-json-hidden');
+  const ledger=make('section','ds-json-ledger'),ledgerHead=make('div','ds-json-ledger-head'),ledgerTitle=make('h4','','Changes'),ledgerNote=make('span','ds-json-ledger-note'),list=make('ol','ds-json-changes');
+  ledgerHead.append(ledgerTitle,ledgerNote);ledger.append(ledgerHead,list);
+  const viewControls=$('jsonPrevDiff').closest('.preview-controls');viewControls.classList.add('ds-json-viewbar');viewControls.before(ledger);
+  const only=$('jsonChangesOnly').closest('label');only.classList.add('ds-json-switch');only.lastChild.textContent=' Only changed lines';
+  const parse=text=>{try{return JSON.parse(text);}catch{return null;}};
+  const crumbs=(path,doc)=>{
+   const parts=[],rules=jsonResult.rules||[],pattern=/\.([^.[\]]+)|\["((?:[^"\\]|\\.)*)"\]|\[(\d+)\]/g;
+   let match,node=doc,shape='$';const rest=(path||'').replace(/^\$/,'');
+   while((match=pattern.exec(rest))){
+    if(match[3]!==undefined){const index=Number(match[3]),item=Array.isArray(node)?node[index]:undefined,rule=rules.find(r=>r.path===shape&&r.mode==='keyed');
+     parts.push(rule&&item&&typeof item==='object'&&item[rule.field]!==undefined?`${rule.field} ${item[rule.field]}`:`#${index+1}`);node=item;shape+='[*]';}
+    else{const name=match[1]??JSON.parse(`"${match[2]}"`);parts.push(name);node=node&&typeof node==='object'?node[name]:undefined;shape+=match[1]!==undefined?`.${name}`:`["${match[2]}"]`;}
+   }
+   return parts.length?parts:['(whole document)'];};
+  const brief=value=>{if(value==null)return '';const text=String(value);return text.length>80?text.slice(0,79)+'…':text;};
+  // An added or removed object reads as its fields (status "OPEN", balance 10, …), not as raw JSON.
+  const fields=(value,skip)=>{const data=parse(value);if(!data||typeof data!=='object'||Array.isArray(data))return brief(value);
+   const shown=Object.entries(data).filter(([name])=>name!==skip).map(([name,v])=>`${name} ${v!==null&&typeof v==='object'?(Array.isArray(v)?`[${v.length}]`:'{…}'):JSON.stringify(v)}`);
+   return brief(shown.join(', ')||'{}');};
+  const KIND={changed:['Changed','is-changed'],added:['Added','is-added'],removed:['Removed','is-removed']};
+  function renderLedger(){
+   const diffs=jsonResult?.differences||[],left=parse($('jsonLeft').value),right=parse($('jsonRight').value);
+   tally.replaceChildren();
+   for(const kind of ['changed','added','removed']){const n=jsonResult?.counts?.[kind]||0;const item=make('span','ds-json-count '+KIND[kind][1]+(n?'':' is-zero'));item.append(make('strong','',number(n)),make('span','',KIND[kind][0].toLowerCase()));tally.append(item);}
+   list.replaceChildren();ledger.hidden=!diffs.length;
+   ledgerNote.textContent=diffs.length>200?`First 200 of ${number(diffs.length)}`:`${number(diffs.length)} in all`;
+   diffs.slice(0,200).forEach((diff,i)=>{
+    const [word,tone]=KIND[diff.kind]||['Changed','is-changed'];
+    const li=make('li',''),button=make('button','ds-json-change '+tone);button.type='button';button.dataset.index=String(i);
+    const path=make('span','ds-json-path');const segs=crumbs(diff.right_path||diff.left_path,diff.right_path?right:left);
+    segs.forEach((seg,n)=>{if(n)path.append(make('span','ds-json-sep','›'));path.append(make('span',n===segs.length-1?'ds-json-leaf':'',seg));});
+    const value=make('span','ds-json-value');
+    if(diff.kind==='changed'){value.append(make('code','ds-json-old',brief(diff.left_value)),lucideNode('arrow-right'),make('code','ds-json-new',brief(diff.right_value)));}
+    else{const shape=(diff.right_path||diff.left_path||'').replace(/\[\d+\]$/,'').replace(/\[\d+\]/g,'[*]'),rule=(jsonResult.rules||[]).find(r=>r.path===shape&&r.mode==='keyed');
+     value.append(make('span','ds-json-word',word),make('code','',fields(diff.kind==='added'?diff.right_value:diff.left_value,rule?.field)));}
+    button.append(path,value);button.title=`${word}: ${diff.left_path||'—'} → ${diff.right_path||'—'}`;
+    button.addEventListener('click',()=>{jsonDiffIndex=i-1;moveJsonDifference(1);$('jsonCodeView').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});
+    li.append(button);list.append(li);});
+  }
+  // Previous / Next (and the list) bring the current difference into the code view, a few lines from the top.
+  const moveBefore=moveJsonDifference;moveJsonDifference=function(...args){const out=moveBefore.apply(this,args);const view=$('jsonCodeView'),row=view.querySelector('.current-difference');
+   if(row)view.scrollTop+=row.getBoundingClientRect().top-view.getBoundingClientRect().top-48;return out;};
+  const prepareBefore=prepareJsonView;prepareJsonView=function(...args){renderLedger();return prepareBefore.apply(this,args);};
+  const viewBefore=renderJsonView;renderJsonView=function(...args){const out=viewBefore.apply(this,args);
+   list.querySelectorAll('.ds-json-change').forEach(button=>{const on=Number(button.dataset.index)===jsonDiffIndex;button.classList.toggle('is-current',on);button.setAttribute('aria-current',on?'true':'false');if(on)button.scrollIntoView({block:'nearest'});});
+   return out;};
+  syncFiles();
+ }
+}
