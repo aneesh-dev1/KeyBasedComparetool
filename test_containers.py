@@ -22,7 +22,8 @@ class ContainerTests(WorkflowAPITests):
         with zipfile.ZipFile(io.BytesIO(self.request(path+'/download/mismatches.xlsx'))) as z:
             wb=z.read('xl/workbook.xml').decode();self.assertIn('name="Ignored key containers"',wb);self.assertIn('name="Ignored key containers (2)"',wb)
             audit=z.read('xl/worksheets/sheet3.xml').decode();self.assertIn('NO_HIT_KEYS',audit);self.assertIn('001',audit);self.assertIn('No hit &lt;source&gt;',audit)
-        self.assertIn('No hit &lt;source&gt;',self.request(path+'/download/comparison-report.html').decode())
+        page=self.request(path+'/download/comparison-report.html').decode()
+        self.assertIn('No hit &lt;source&gt;',page);self.assertIn('<span class="chip key"><span>001</span></span>',page)
     def test_composite_container_width(self):
         item=self.request('/api/key-containers',dict(name='COMPOSITE',reason='Composite exclusion',values='[["001","A"]]',key_width=2))['containers'][-1]
         path=self.upload(b'id,part,v\n001,A,x\n001,B,x\n',b'id,part,v\n001,A,y\n001,B,y\n')
@@ -30,3 +31,36 @@ class ContainerTests(WorkflowAPITests):
         self.request(path+'/start',dict(keys=['id','part'],ignore_container_ids=[item['id']]))
         result=self.wait(path,lambda j:j['state'] in ('complete','error'))
         self.assertEqual(result['summary']['changed_cells'],1)
+
+    def test_edit_needs_a_reason_and_keeps_history(self):
+        url='/api/key-containers'
+        item=self.request(url,dict(name='CLOSED',reason='Closed accounts',values='001,002'))['containers'][-1]
+        self.request(url,dict(name='OTHER',reason='x',values='9'))
+        path=self.upload(b'id,v\n001,a\n002,b\n003,c\n',b'id,v\n001,x\n002,y\n003,z\n')
+        self.request(path+'/start',dict(keys=['id'],ignore_container_ids=[item['id']]))
+        ran=self.wait(path,lambda j:j['state'] in ('complete','error'))
+        edit=dict(id=item['id'],name='CLOSED',reason='Closed accounts',values='002, 003',revision=1)
+        for bad in (edit,dict(edit,change_reason=' '),dict(edit,change_reason='x',name='other'),dict(edit,change_reason='x',revision=0),
+                    dict(edit,change_reason='x',values='002,001'),dict(edit,change_reason='x',id='missing')):
+            with self.assertRaises(HTTPError):self.request(url,bad)
+        saved=next(c for c in self.request(url,dict(edit,change_reason='001 reopened'))['containers'] if c['id']==item['id'])
+        self.assertEqual(saved['values'],'002, 003')
+        self.assertEqual([h['action'] for h in saved['history']],['created','edited'])
+        self.assertEqual(saved['history'][1]['note'],'001 reopened')
+        self.assertEqual(saved['history'][1]['keys'],dict(added=['003'],removed=['001'],added_count=1,removed_count=1))
+        # The finished comparison keeps the keys it ran with, and its copy carries no history.
+        kept=self.request(path)['ignore_key_containers'][0]
+        self.assertEqual(kept['values'],'001,002');self.assertNotIn('history',kept)
+        self.assertEqual(ran['summary']['ignored_keys_count'],2)
+
+    def test_editing_a_container_counts_as_a_settings_change(self):
+        from run_diff import setting_changes
+        run=lambda values:dict(ignore_container_ids=['a'],ignore_key_containers=[dict(id='a',values=values)])
+        self.assertEqual(setting_changes(run('1'),run('1')),[])
+        self.assertEqual(setting_changes(run('1'),run('1,2')),['Excluded keys changed.'])
+
+    def test_report_pills_show_every_part_of_a_composite_key(self):
+        from reports import key_pills
+        pills=key_pills(['id','part'],[['001','<A>']])
+        self.assertIn('Each key lists id, part.',pills)
+        self.assertIn('<span class="chip key"><span>001</span><span>&lt;A&gt;</span></span>',pills)

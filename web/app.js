@@ -367,7 +367,7 @@ function renderResultChart(s){
   $('resultKeyTotal').textContent=number(total)+' unique keys';
   $('resultDonut').innerHTML=`<svg viewBox="0 0 160 160" role="img" aria-label="${rows.map(([label,value])=>label+': '+number(value)).join(', ')}"><circle cx="80" cy="80" r="62" fill="none" stroke="#e5edf0" stroke-width="22"/>${slices.join('')}<text x="80" y="77" text-anchor="middle" class="result-chart-number">${total?((s.equal_rows||0)/total*100).toFixed(1)+'%':'—'}</text><text x="80" y="96" text-anchor="middle" class="result-chart-caption">keys matched</text></svg>`;
   $('resultChartLegend').innerHTML=rows.map(([label,value,color])=>`<div><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="${color}"/></svg><span>${label}</span><strong>${number(value)}</strong></div>`).join('')+`<p><strong>${number(s.changed_cells||0)}</strong> mismatched cells · <strong>${Object.values(s.changed_cells_by_column).filter(n=>n>0).length}</strong> columns with differences</p>`;
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('resultDonut').animate([{opacity:0,transform:'scale(.88) rotate(-18deg)'},{opacity:1,transform:'scale(1) rotate(0)'}],{duration:700,easing:'cubic-bezier(.22,1,.36,1)'});
+  if(!calmMotion())$('resultDonut').animate([{opacity:0,transform:'scale(.88) rotate(-18deg)'},{opacity:1,transform:'scale(1) rotate(0)'}],{duration:700,easing:'cubic-bezier(.22,1,.36,1)'});
 }
 const pendingExports=new Set();
 function renderExports() {
@@ -1140,7 +1140,7 @@ async function loadAnalysis(){
       const comments=document.createElement('td');comments.className='analysis-comments';comments.textContent=isDetails?commentsFor(row[job.keys.length],row.slice(0,job.keys.length)):mode==='columns'?commentsFor(row[0],null):commentsFor('',row.slice(0,job.keys.length));tr.append(comments);
       const td=document.createElement('td'),button=document.createElement('button');button.className='subtle';
       if(!isDetails){button.textContent=mode==='columns'?'View mismatching keys':'View this key';button.addEventListener('click',()=>{if(mode==='columns')$('analysisColumn').value=row[0];else selectAnalysisKey(row.slice(0,job.keys.length));analysisOffset=0;loadAnalysis();});}
-      else{button.textContent='All changes for this key';button.addEventListener('click',()=>{$('analysisMode').value='keys';$('analysisColumn').value='';selectAnalysisKey(row.slice(0,job.keys.length));analysisOffset=0;loadAnalysis();});}
+      else{button.textContent='All mismatches for this key';button.addEventListener('click',()=>{$('analysisMode').value='keys';$('analysisColumn').value='';selectAnalysisKey(row.slice(0,job.keys.length));analysisOffset=0;loadAnalysis();});}
       td.append(button);if(isDetails){const comment=document.createElement('button');comment.className='subtle';comment.textContent='Comment';comment.addEventListener('click',()=>{selectAnalysisKey(row.slice(0,job.keys.length));$('noteTarget').value='key';fillCommentEditor();$('analysisPanel').querySelector('.review-comments').open=true;$('noteComment').focus();});td.append(comment);}tr.append(td);table.append(tr);
     });
     {const th=document.createElement('th');th.textContent=mode==='patterns'?'Review':headers.at(-1)==='Inspect'?'Open':'Explore record';head.append(th);}
@@ -1422,7 +1422,7 @@ function initReviewWorkspace(){
 initReviewWorkspace();
 
 // Enterprise shell: presentation and keyboard affordances share the existing controllers.
-function reducedWorkspaceMotion(){return document.body.classList.contains('reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;}
+function reducedWorkspaceMotion(){return calmMotion();}
 function animateWorkspacePane(element){
   if(reducedWorkspaceMotion())return;
   element.animate([{opacity:.5,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.22,1,.36,1)'});
@@ -1491,7 +1491,7 @@ function initEnterpriseShell(){
 
   // Browser-only display preferences live in the guide; resource tuning is automatic.
   $('docsStorage').addEventListener('click',()=>goView('storagePanel').catch(showError));
-  const applyPreferences=()=>{const motion=localStorage.getItem('compare-motion')||'system',density=localStorage.getItem('compare-density')||'comfortable';document.body.classList.toggle('reduce-motion',motion==='reduced');document.body.classList.toggle('compact-density',density==='compact');$('motionPreference').value=motion;$('densityPreference').value=density;$('shortcutPreference').value=localStorage.getItem('compare-shortcuts')||'on';};
+  const applyPreferences=()=>{const motion=localStorage.getItem('compare-motion')||'system',density=localStorage.getItem('compare-density')||'comfortable';applyMotion();document.body.classList.toggle('compact-density',density==='compact');$('motionPreference').value=motion;$('densityPreference').value=density;$('shortcutPreference').value=localStorage.getItem('compare-shortcuts')||'on';};
   for(const [id,key] of [['motionPreference','compare-motion'],['densityPreference','compare-density'],['shortcutPreference','compare-shortcuts']])$(id).addEventListener('change',()=>{localStorage.setItem(key,$(id).value);applyPreferences();});applyPreferences();
 
   // JSON has three local views; actual parsers, rules and exports remain unchanged.

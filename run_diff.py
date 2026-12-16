@@ -44,7 +44,10 @@ def setting_changes(base, target):
         parts = ([f"{len(added)} more ignored ({', '.join(added[:3])}{'…' if len(added) > 3 else ''})"] if added else []) + \
                 ([f"{len(removed)} no longer ignored ({', '.join(removed[:3])}{'…' if len(removed) > 3 else ''})"] if removed else [])
         changes.append('Ignored columns changed: ' + '; '.join(parts) + '.')
-    if (base.get('ignore_keys') or '').strip() != (target.get('ignore_keys') or '').strip() or sorted(base.get('ignore_container_ids') or []) != sorted(target.get('ignore_container_ids') or []):
+    # A saved container can be edited between runs, so the same container may have excluded different keys.
+    contents = [{item['id']: item['values'] for item in job.get('ignore_key_containers') or []} for job in (base, target)]
+    edited = any(contents[0][name] != contents[1][name] for name in contents[0].keys() & contents[1].keys())
+    if edited or (base.get('ignore_keys') or '').strip() != (target.get('ignore_keys') or '').strip() or sorted(base.get('ignore_container_ids') or []) != sorted(target.get('ignore_container_ids') or []):
         changes.append('Excluded keys changed.')
     if (base.get('comparison_rules') or []) != (target.get('comparison_rules') or []):
         changes.append(f"Comparison rules changed ({len(base.get('comparison_rules') or [])} → {len(target.get('comparison_rules') or [])} columns with rules).")

@@ -13,7 +13,7 @@ import zipfile
 from decimal import Decimal, InvalidOperation
 from dataclasses import dataclass
 
-REPORT_VERSION = 16
+REPORT_VERSION = 17
 # Report times are India Standard Time (UTC+5:30), labelled IST.
 from datetime import timedelta as _timedelta, timezone as _timezone
 IST = _timezone(_timedelta(hours=5, minutes=30), 'IST')
@@ -32,6 +32,13 @@ def summary_rows(summary):
 def html_row(row, heading=False):
     tag = 'th' if heading else 'td'
     return '<tr>' + ''.join(f'<{tag}>' + html.escape(str(value)) + f'</{tag}>' for value in row) + '</tr>\n'
+
+
+def key_pills(columns, keys):
+    """Every key as a pill; a key made of several columns shows its parts, in the order named above them."""
+    order = '<p>Each key lists ' + html.escape(', '.join(columns)) + '.</p>' if len(columns) > 1 else ''
+    pill = lambda key: '<span class="chip key">' + ''.join('<span>' + html.escape(str(part)) + '</span>' for part in key) + '</span>'
+    return order + '<div class="chips keys">' + ''.join(map(pill, keys)) + '</div>'
 
 
 def exclusion_rows(summary):
@@ -225,6 +232,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .share.b1 i{background:var(--band-low)}.share.b2 i{background:var(--band-medium)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .chip{font-size:13px;padding:4px 10px;border-radius:999px;background:#eef6f8;border:1px solid #d3e7ec;color:var(--ink-2)}
+.chips.keys{margin-top:10px}.chip.key{display:inline-flex;max-width:100%;padding:3px 11px;color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;overflow-wrap:anywhere}.chip.key span+span{margin-left:8px;padding-left:8px;border-left:1px solid #b9d5dd}
 .empty{margin:12px 0 0;color:var(--muted)}
 .callout{border-left:4px solid var(--yellow)}
 .container{border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin:12px 0}
@@ -405,7 +413,7 @@ def make_summary_html(summary):
     out += ('<section class="block callout" id="scope"><h2>Ignored key containers — excluded from comparison</h2><p class="lede">Configured keys can overlap across containers or be absent from source files. Container counts are not additive; excluded-row counts reflect actual input rows.</p>'
             + '<dl class="figures"><div><dt>File 1 excluded rows</dt><dd>' + f"{summary.get('left_excluded_rows', 0):,}" + '</dd></div><div><dt>File 2 excluded rows</dt><dd>' + f"{summary.get('right_excluded_rows', 0):,}" + '</dd></div></dl>')
     for item in summary.get('ignore_key_containers', []):
-        out += '<div class="container"><h3>' + esc(item['name']) + '</h3><p>' + esc(item['reason']) + '</p><details><summary>View ' + f'{len(item["keys"]):,}' + ' configured keys</summary><div class="table-wrap"><table><thead>' + html_row(summary['keys'], True) + '</thead><tbody>' + ''.join(html_row(key) for key in item['keys']) + '</tbody></table></div></details></div>'
+        out += '<div class="container"><h3>' + esc(item['name']) + '</h3><p>' + esc(item['reason']) + '</p><details><summary>View ' + f'{len(item["keys"]):,}' + ' configured keys</summary>' + key_pills(summary['keys'], item['keys']) + '</details></div>'
     if not summary.get('ignore_key_containers'):
         out += '<p class="empty">No ignored key containers configured.</p>'
     out += '</section>'

@@ -87,6 +87,10 @@ Keyboard shortcuts use **Alt** on Windows/Linux and **Option** on Mac: B toggles
 navigation, 1–4 selects available stages, F focuses search, R opens Recompare,
 and / opens shortcut help. Tab/Shift+Tab, Enter/Space and Escape work throughout.
 Shortcuts are standardized rather than customizable. Reduced motion is respected.
+When the system has animations off, or the browser draws without a graphics card (common
+in Windows remote sessions), large animations are dropped and busy indicators use a
+simpler movement. Change it under Docs & FAQ > Motion: Automatic, Reduce motion or
+Always animate.
 
 **Excel workbook:** one `mismatches.xlsx` with **Comparison Summary**, **TOC**,
 and one detail sheet per mismatching column. Ten mismatching columns produce ten
@@ -703,7 +707,7 @@ Click a column in Results to open **Mismatches**. Use **Patterns** to group exac
 File 1 → File 2 pairs with counts and percentage share in the current column.
 **List keys** returns to Mismatches filtered to that exact pair; the visible
 filter can be cleared without losing the selected column. Key filtering remains
-available in the drawer. **All changes for this key** shows its mismatches across
+available in the drawer. **All mismatches for this key** shows its mismatches across
 columns. Values are shaded separately and empty strings are labelled.
 
 A column note remains visible as context for every key reviewed in that column.

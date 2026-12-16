@@ -2425,15 +2425,12 @@ body.is-results-view.enterprise-ui #results .analysis-heading-copy>:not(.analysi
 .ds-comments .ds-note-token{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:6px;background:#e9f0f4;color:#002b40;font-weight:650;font-variant-numeric:tabular-nums;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ds-comments .ds-note-reach-switch{display:inline-flex;align-items:center;gap:2px}
 .ds-comments .ds-note-reach-switch::before{content:attr(data-lead);margin-right:6px;color:#5d7180}
-.ds-comments .ds-note-reach-opt{position:relative;height:26px;padding:0 8px;border:0;border-radius:6px;background:none;color:#5d7180;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.ds-comments .ds-note-reach-opt::after{content:"";position:absolute;left:8px;right:8px;bottom:2px;height:2px;border-radius:2px;background:#00a6ca;transform:scaleX(0);transition:transform .18s cubic-bezier(.33,1,.68,1)}
-.ds-comments .ds-note-reach-opt:hover{color:#002b40;background:#f2f6f8}
-.ds-comments .ds-note-reach-opt.is-on{color:#007b99}
-.ds-comments .ds-note-reach-opt.is-on::after{transform:scaleX(1)}
-.ds-comments .ds-note-reach-opt+.ds-note-reach-opt:not([hidden])::before{content:"or";position:absolute;left:-9px;top:50%;transform:translate(-50%,-50%);font-weight:400;color:#9aabb6;pointer-events:none}
-.ds-comments .ds-note-reach-opt+.ds-note-reach-opt{margin-left:18px}
+.ds-comments .ds-note-reach-opt{position:relative;height:28px;padding:0 12px;border:1px solid #dbe5ea;border-radius:999px;background:#fff;color:#5d7180;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ds-comments .ds-note-reach-opt:hover{border-color:#007b99;color:#002b40}
+.ds-comments .ds-note-reach-opt.is-on{border-color:#007b99;background:#e7f5f8;color:#006580}
+.ds-comments .ds-note-reach-opt+.ds-note-reach-opt:not([hidden])::before{content:"or";position:absolute;left:-16px;top:50%;transform:translate(-50%,-50%);font-weight:400;color:#9aabb6;pointer-events:none}
+.ds-comments .ds-note-reach-opt+.ds-note-reach-opt{margin-left:28px}
 .ds-comments .ds-note-reach-opt:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
-@media (prefers-reduced-motion:reduce){.ds-comments .ds-note-reach-opt::after{transition:none}}
 /* Key finder beside the Mismatches / Patterns tabs: the key on the left, where to look on the right, one outline.
    With a key open the outline turns cyan and the key reads as a value, not a query. */
 #analysisDrawer.ds-mismatch .ds-mismatch-where.is-replaced{display:none}
@@ -2604,3 +2601,151 @@ body.is-results-view.enterprise-ui #results .analysis-heading-copy>:not(.analysi
 #jsonPanel.ds-json .ds-json-actions #jsonCompare{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:0 18px}
 #jsonPanel.ds-json .ds-json-actions #jsonCompare svg{width:16px;height:16px}
 @media (prefers-reduced-motion:reduce){#jsonPanel.ds-json .ds-json-tool .ds-json-tool-chevron{transition:none}}
+/* Saved containers: edit in place, the latest change on the card, and a history of every edit. */
+#containersPanel #containerLibrary{align-items:start}
+#containersPanel .container-card{position:relative}
+#containersPanel .container-card .ds-card-top{padding-right:36px}
+#containersPanel .ds-ch-icon{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:30px;height:30px;min-height:0;margin:0;padding:0;border:1px solid transparent;border-radius:8px;background:none;color:#5d7180;cursor:pointer}
+#containersPanel .ds-ch-icon svg{width:15px;height:15px}
+#containersPanel .ds-ch-icon:hover{border-color:#dbe5ea;background:#f2f6f8;color:#002b40}
+#containersPanel .ds-ch-last{display:flex;flex-wrap:wrap;gap:2px 8px;margin:0;color:#5d7180;font-size:12px;line-height:1.45}
+#containersPanel .ds-ch-last strong{color:#3d5566;font-weight:600;overflow-wrap:anywhere}
+#containersPanel .ds-ch-tools{display:flex;flex-wrap:wrap;gap:4px;margin:0 -8px -6px}
+#containersPanel .ds-ch-tools>details{min-width:0}
+#containersPanel .ds-ch-tools>details[open]{order:2;flex:1 1 100%}
+#containersPanel #containerLibrary .container-card summary.ds-ch-tool{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;border-radius:8px;color:#3d5566;font-size:12.5px;font-weight:600;list-style:none;cursor:pointer}
+#containersPanel .ds-ch-tool::-webkit-details-marker{display:none}
+#containersPanel .ds-ch-tool svg{width:14px;height:14px;color:#7a8d99}
+#containersPanel #containerLibrary .container-card summary.ds-ch-tool:hover{background:#f2f6f8;color:#002b40}
+#containersPanel #containerLibrary .container-card details[open]>summary.ds-ch-tool{background:#e7f5f8;color:#007b99}
+#containersPanel details[open]>.ds-ch-tool svg{color:#007b99}
+#containersPanel .ds-ch-chevron{transition:transform .18s cubic-bezier(.33,1,.68,1)}
+#containersPanel details[open]>.ds-ch-tool .ds-ch-chevron{transform:rotate(180deg)}
+#containersPanel .ds-ch-badge{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#002b40;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+#containersPanel #containerLibrary .container-card .ds-ch-tools pre{margin:6px 8px}
+#containersPanel .ds-ch-history{max-height:320px;margin:8px 8px 6px;padding:0;overflow:auto;list-style:none}
+#containersPanel .ds-ch-history li{position:relative;display:grid;gap:6px;padding:0 4px 16px 20px;font-size:12.5px}
+#containersPanel .ds-ch-history li::before{content:"";position:absolute;left:1px;top:5px;width:9px;height:9px;box-sizing:border-box;border-radius:50%;background:#007b99}
+#containersPanel .ds-ch-history li::after{content:"";position:absolute;left:5px;top:18px;bottom:-1px;width:1px;background:#d3dfe6}
+#containersPanel .ds-ch-history li:last-child{padding-bottom:4px}
+#containersPanel .ds-ch-history li:last-child::after{display:none}
+#containersPanel .ds-ch-history li.is-created{color:#5d7180}
+#containersPanel .ds-ch-history li.is-created::before{border:2px solid #9aabb6;background:#fff}
+#containersPanel .ds-ch-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
+#containersPanel .ds-ch-head strong{color:#002b40;font-weight:650;overflow-wrap:anywhere}
+#containersPanel .ds-ch-head time{color:#5d7180;font-size:12px;white-space:nowrap}
+#containersPanel .ds-ch-keys,#containersPanel .ds-ch-text{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:12px}
+#containersPanel .ds-ch-sign{color:#5d7180;font-weight:600;margin-right:2px}
+#containersPanel .ds-ch-keys.is-added code{background:#e3f5e9;color:#1d6b3f}
+#containersPanel .ds-ch-keys.is-added .ds-ch-sign{color:#1d6b3f}
+#containersPanel .ds-ch-keys.is-removed code{background:#ffe9e5;color:#9b2c1f;text-decoration:line-through}
+#containersPanel .ds-ch-keys.is-removed .ds-ch-sign{color:#9b2c1f}
+#containersPanel .ds-ch-more{color:#5d7180}
+#containersPanel .ds-ch-text del{color:#5d7180;overflow-wrap:anywhere}
+#containersPanel .ds-ch-text ins{color:#002b40;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+#containersPanel .ds-ch-text svg{width:12px;height:12px;color:#7a8d99}
+#containersPanel #containerLibrary .container-card.is-editing{grid-column:1/-1;border-color:#007b99;transform:none}
+#containersPanel #containerLibrary .container-card.is-editing>:not(.ds-ch-editor){display:none}
+#containersPanel .ds-ch-editor{display:grid;gap:12px;margin:0}
+#containersPanel .ds-ch-field{display:grid;gap:5px;margin:0;color:#002b40;font-size:12.5px;font-weight:600}
+#containersPanel .ds-ch-field :is(input,textarea){width:100%;margin:0;box-sizing:border-box;font-weight:400;font-size:13px}
+#containersPanel .ds-ch-field input{height:36px;padding:0 12px}
+#containersPanel .ds-ch-field textarea{min-height:84px;padding:9px 12px;line-height:1.5;resize:vertical;font-family:var(--font-mono)}
+#containersPanel .ds-ch-field small{color:#5d7180;font-size:12px;font-weight:400}
+#containersPanel .ds-ch-diff{display:grid;gap:5px;margin-top:-4px}
+#containersPanel .ds-ch-diff:empty{display:none}
+#containersPanel .ds-ch-unread,#containersPanel .ds-ch-error{margin:0;color:#9b2c1f;font-size:12.5px}
+#containersPanel .ds-ch-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+#containersPanel .ds-ch-actions button{height:36px;margin:0}
+#containersPanel :is(.ds-ch-icon,.ds-ch-tool):focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){#containersPanel .ds-ch-chevron{transition:none}}
+/* A required container field left empty. */
+#containersPanel :is(.ds-lib-form,.ds-ch-editor) :is(input,textarea)[aria-invalid=true]{border-color:#ce6256!important;background:#fffafa}
+#containersPanel :is(.ds-lib-form,.ds-ch-editor) :is(input,textarea)[aria-invalid=true]:focus{box-shadow:0 0 0 3px rgba(206,98,86,.2)!important}
+/* Keys as pills; the parts of a multi-column key are divided inside one pill. */
+#containersPanel .ds-key-pill{display:inline-flex;max-width:100%;padding:0 10px;border-radius:999px;background:#e9f0f4;color:#002b40;font-family:var(--font-mono);font-size:12px;line-height:22px;overflow-wrap:anywhere}
+#containersPanel .ds-key-pill span+span{margin-left:7px;padding-left:7px;border-left:1px solid rgba(0,43,64,.22)}
+#containersPanel .ds-key-pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-height:210px;margin:8px 8px 6px;overflow:auto}
+#containersPanel .ds-key-more{height:24px;min-height:0;margin:0;padding:0 8px;border:0;border-radius:999px;background:none;color:#007b99;font-size:12px;font-weight:600;cursor:pointer}
+#containersPanel .ds-key-more:hover{background:#e7f5f8}
+/* New container form: key-format help behind an info icon, and no loose gaps around the text areas. */
+#containersPanel .ds-lib-form>textarea{margin:0!important}
+#containersPanel .ds-parse-count{margin:-4px 0 0}
+#containersPanel .ds-parse-count:empty{display:none}
+#containersPanel .ds-info-row{position:relative;display:flex;align-items:center;gap:4px;margin:4px 0 -4px}
+#containersPanel .ds-info-row label{margin:0}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info{display:grid;place-items:center;width:24px;height:24px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;color:#5d7180;cursor:help}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info svg{width:15px;height:15px}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info:hover,:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .is-open .ds-info{color:#007b99;background:#e7f5f8}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info-tip{position:absolute;z-index:5;left:0;bottom:calc(100% + 6px);display:none;gap:8px;width:max-content;max-width:100%;box-sizing:border-box;padding:11px 14px;border-radius:10px;background:#002b40;color:#dce8ee;box-shadow:0 8px 24px rgba(0,43,64,.22);font-size:12.5px;line-height:1.45}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info:hover+.ds-info-tip,:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info:focus-visible+.ds-info-tip,:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .is-open .ds-info-tip{display:grid}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info-tip p{display:grid;gap:2px;margin:0;color:inherit;font-size:inherit}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info-tip code{color:#fff;font-family:var(--font-mono);font-size:12px}
+
+/* Comparison rules drawer in one view: only the column list gives up height, and it scrolls inside itself. */
+.ds-step-head{position:relative}
+#comparisonRulesDrawer .comparison-rule-builder{display:grid!important;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(112px,1fr);grid-auto-rows:auto;align-content:start;gap:12px 16px!important}
+#comparisonRulesDrawer .comparison-rule-builder:has(>#ruleColumnPicker[hidden]){grid-template-rows:none}
+#comparisonRulesDrawer .comparison-rule-builder>:not(.ds-step-head:first-child,label){grid-column:1/-1}
+#comparisonRulesDrawer .comparison-rule-builder>label{gap:10px;margin:0}
+#comparisonRulesDrawer #ruleColumnPicker{min-height:0;grid-template-rows:auto minmax(0,1fr)}
+#comparisonRulesDrawer #ruleColumnPicker[hidden]{display:none!important}
+#comparisonRulesDrawer #ruleColumnChoices{min-height:0;height:auto}
+#comparisonRulesDrawer .ds-rules-panes{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+#comparisonRulesDrawer .ds-rule-type{display:flex;flex-wrap:wrap;gap:10px 12px}
+#comparisonRulesDrawer .ds-rule-type label:not([hidden]){display:flex;flex:1 1 0;flex-direction:row;align-items:center;gap:10px;min-width:0;margin:0}
+#comparisonRulesDrawer .ds-rule-type label>span:first-child{flex:none}
+#comparisonRulesDrawer .ds-rule-type label>:not(span:first-child){flex:1;min-width:0}
+#comparisonRulesDrawer #ruleScaleField{flex:0 0 160px}
+#comparisonRulesDrawer .ds-rule-type #ruleTimezoneField{flex-basis:100%}
+#comparisonRulesDrawer .rule-options{gap:10px 6px!important}
+#comparisonRulesDrawer .rule-options label{margin:0}
+#comparisonRulesDrawer .rule-options label:has(input[type=checkbox]){flex:1 1 auto;gap:6px;padding:0 8px}
+#comparisonRulesDrawer .rule-options label:not(:has(input[type=checkbox])){flex:1 1 30%;min-width:0}
+#comparisonRulesDrawer .rule-options label:not(:has(input[type=checkbox])) input{box-sizing:border-box;width:100%}
+/* A chosen type replaces number formatting, tolerance and date formats, so those fields step aside. */
+#comparisonRulesDrawer .rule-options label.is-disabled{display:none!important}
+#comparisonRulesDrawer #comparisonRuleList:empty{display:none!important}
+@media (max-width:900px){
+ #comparisonRulesDrawer .ds-rules-panes{grid-template-columns:none}
+ #comparisonRulesDrawer .comparison-rule-builder{grid-template-rows:none}
+}
+/* Short windows: the frame gives up padding before the form has to scroll. */
+@media (max-height:730px) and (min-width:901px){
+ #comparisonRulesDrawer .drawer-heading{padding:8px 24px!important}
+ #comparisonRulesDrawer .ds-drawer-sub{margin-top:1px}
+ #comparisonRulesDrawer .comparison-rules-body{gap:8px!important;padding:8px 24px!important}
+ #comparisonRulesDrawer .duplicate-rule-setting{padding:4px 8px 4px 16px!important}
+ #comparisonRulesDrawer .rules-drawer-footer{padding:8px 24px!important}
+ #comparisonRulesDrawer .comparison-rule-builder{gap:8px 16px!important;padding:12px 16px!important}
+}
+/* Narrower drawer: both option rows keep the same three columns instead of wrapping raggedly. */
+@media (min-width:901px) and (max-width:1010px){
+ #comparisonRulesDrawer .rule-options{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch}
+ #comparisonRulesDrawer .rule-options label:has(input[type=checkbox]){min-height:38px;line-height:1.2;white-space:normal}
+}
+
+/* Column names are italic, always after the word "column"; a key shows its name and value. */
+#analysisDrawer .ds-scope-col{color:inherit;font-style:italic;font-weight:700}
+.ds-comments .ds-note-token{gap:7px;max-width:min(420px,100%)}
+.ds-comments .ds-note-token-name{font-weight:500;color:#5d7180}
+.ds-comments .ds-note-token-value{font-family:var(--font-mono);font-size:12.5px}
+.ds-comments .ds-note-token.is-column{border-radius:999px;font-style:italic}
+.ds-comments .ds-note-token-value{overflow:hidden;text-overflow:ellipsis}
+.ds-comments .ds-note-reach-opt{max-width:320px;overflow-wrap:anywhere}
+#analysisDrawer.ds-mismatch .ds-key-scope-opt{max-width:220px}
+
+/* Calm motion (see boot.js): panels open at once, but anything that says "working" keeps moving. Each indicator is one
+   small turn or fade in a few steps, which a remote session can send and a machine without a graphics card can draw.
+   The specificity has to beat the blanket rules that stop all animation for reduced motion. */
+@keyframes calm-turn{to{transform:rotate(360deg)}}
+@keyframes calm-fade{50%{opacity:.35}}
+html.calm-motion body.enterprise-ui :is(.spinner,.ds-topbar-refresh.is-spinning svg.lucide,#reportsMenu .download-button.export-busy .ds-export-go,#projectsPanel.pr .pr-band.is-running .pr-band-seal svg.lucide,#projectDrawer .pr-import-reading svg.lucide){animation:calm-turn 1.2s steps(12) infinite!important}
+html.calm-motion body.enterprise-ui :is(#reportsMenu .export-busy,.export-busy)>span:last-child::after,
+html.calm-motion body.enterprise-ui .loading-status.loading-status::before{animation:calm-turn 1.2s steps(12) infinite!important}
+html.calm-motion body.enterprise-ui :is(#pipelineGraph .pg-node.is-active .pg-icon,#runningPanel #pipelineStages>li.active .pipeline-icon,#uploadPanel.ds .transfer-indicator){animation:calm-fade 1.6s steps(6) infinite!important}
+/* The drawn logo redraws a masked path every frame on the page's main thread; the finished badge only fades. */
+html.calm-motion body :is(#appPreloader>img,img.tu-loader){content:url("/assets/tu-favicon.svg");animation:calm-fade 1.6s steps(8) infinite!important}
+html.calm-motion body :is(.workspace-topbar,.workspace-transition-loader,#recompareFab){backdrop-filter:none!important}
+html.calm-motion body dialog::backdrop{backdrop-filter:none!important}

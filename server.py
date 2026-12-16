@@ -37,6 +37,7 @@ from reports import export_excel, export_html, make_summary_html, REPORT_VERSION
 # Reports that include comments and rebuild themselves when comments change, after this quiet period.
 AUTO_REFRESH = ('html', 'excel')
 NOTES_SETTLE_SECONDS = 3
+import key_containers
 import run_diff
 import text_dialect
 
@@ -1370,18 +1371,7 @@ class Handler(BaseHTTPRequestHandler):
                     items = json.loads(target.read_text()) if target.exists() else []
                     if self.command == 'POST':
                         data = self.body()
-                        for field in ('name', 'reason', 'values'):
-                            if not isinstance(data.get(field), str) or not data[field].strip():
-                                raise ValueError('Container name, reason and key values are required')
-                        if len(data['name']) > 100 or len(data['reason']) > 2000:
-                            raise ValueError('Use up to 100 characters for the name and 2,000 for the reason')
-                        if any(item['name'].casefold() == data['name'].strip().casefold() for item in items):
-                            raise ValueError('A container with this name already exists')
-                        width = int(data.get('key_width', 1))
-                        if not 1 <= width <= 2000:
-                            raise ValueError('Invalid number of key columns')
-                        validate_scope([str(i) for i in range(width)], [], [], data['values'])
-                        items.append(dict(id=uuid.uuid4().hex, name=data['name'].strip(), reason=data['reason'].strip(), values=data['values'], key_width=width))
+                        (key_containers.edit if data.get('id') else key_containers.create)(items, data)
                         atomic_write_text(target, json.dumps(items))
                     return self.json_response({'containers': items})
             if path == '/api/activity' and self.command == 'GET':
@@ -1497,7 +1487,7 @@ class Handler(BaseHTTPRequestHandler):
                     available={c['id']:c for c in json.loads(library.read_text())} if library.exists() else {}
                     for c in job.get('ignore_key_containers',[]):available.setdefault(c['id'],c)
                     if not isinstance(ids,list) or any(i not in available for i in ids):raise ValueError('An ignore container no longer exists')
-                    draft['ignore_key_containers']=[available[i] for i in dict.fromkeys(ids)]
+                    draft['ignore_key_containers']=[key_containers.snapshot(available[i]) for i in dict.fromkeys(ids)]
                     if draft.get('duplicate_policy') not in ('first','last'):raise ValueError('Choose first or last duplicate occurrence')
                     from review_revision import plan
                     baseline=directory/'baseline' if (directory/'baseline').exists() else directory/'report'
@@ -1863,7 +1853,7 @@ class Handler(BaseHTTPRequestHandler):
                         for item in job.get('draft',{}).get('ignore_key_containers',[]):available.setdefault(item['id'],item)
                     if any(i not in available for i in ids):
                         raise ValueError('An ignore key container no longer exists')
-                    containers = [available[i] for i in dict.fromkeys(ids)]
+                    containers = [key_containers.snapshot(available[i]) for i in dict.fromkeys(ids)]
                     for item in containers:
                         if item['key_width'] != len(keys):
                             raise ValueError(f"Container {item['name']} expects {item['key_width']} key columns")

@@ -104,7 +104,7 @@ async function checkServerSources(){
   catch(error){if(version!==serverCheckVersion)return;button.disabled=true;serverCheckMessage(error.message||'File access check failed.','error');}
 }
 function scheduleServerCheck(delay=350){clearTimeout(serverCheckTimer);serverCheckVersion++;$('useServerSources').disabled=true;serverCheckMessage(serverFilesEnabled?'Waiting to check both server paths…':'Server file access is not enabled by the administrator.','idle');serverCheckTimer=setTimeout(checkServerSources,delay);}
-function setSourceMode(mode){if(job||uploading){showError('Start a new comparison to change its file source.');return;}sourceMode=mode;fileGrid.hidden=mode==='server';$('serverSourceFields').hidden=mode!=='server';$('uploadedSources').dataset.sourceMode=mode;$('computerSource').setAttribute('aria-pressed',String(mode==='computer'));$('serverSource').setAttribute('aria-pressed',String(mode==='server'));$('upload').hidden=mode==='server';$('useServerSources').hidden=mode!=='server';if(mode==='server')scheduleServerCheck(0);else{clearTimeout(serverCheckTimer);serverCheckVersion++;}const frame=mode==='server'?$('serverSourceFields'):fileGrid;if(frame&&typeof frame.animate==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)frame.animate([{opacity:.25,transform:'translateY(7px) scale(.995)'},{opacity:1,transform:'none'}],{duration:280,easing:'cubic-bezier(.22,1,.36,1)'});}
+function setSourceMode(mode){if(job||uploading){showError('Start a new comparison to change its file source.');return;}sourceMode=mode;fileGrid.hidden=mode==='server';$('serverSourceFields').hidden=mode!=='server';$('uploadedSources').dataset.sourceMode=mode;$('computerSource').setAttribute('aria-pressed',String(mode==='computer'));$('serverSource').setAttribute('aria-pressed',String(mode==='server'));$('upload').hidden=mode==='server';$('useServerSources').hidden=mode!=='server';if(mode==='server')scheduleServerCheck(0);else{clearTimeout(serverCheckTimer);serverCheckVersion++;}const frame=mode==='server'?$('serverSourceFields'):fileGrid;if(frame&&typeof frame.animate==='function'&&!calmMotion())frame.animate([{opacity:.25,transform:'translateY(7px) scale(.995)'},{opacity:1,transform:'none'}],{duration:280,easing:'cubic-bezier(.22,1,.36,1)'});}
 $('computerSource').onclick=()=>setSourceMode('computer');$('serverSource').onclick=()=>setSourceMode('server');
 for(const id of ['leftServerPath','rightServerPath'])$(id).addEventListener('input',()=>scheduleServerCheck());
 $('useServerSources').disabled=true;
@@ -239,7 +239,7 @@ function revealPreparedWorkspace(){
 window.addEventListener('workspace-restored',()=>{workspaceRestored=true;revealPreparedWorkspace();},{once:true});
 function finishAppLoading(){
  // A soft in-app restart only waits for real restoration work; a fresh visit keeps the branded minimum.
- const minimum=document.documentElement.classList.contains('soft-reload')?300:9000,remaining=Math.max(0,minimum-(performance.now()-appPreloaderStarted));
+ const minimum=document.documentElement.classList.contains('soft-reload')?300:calmMotion()?1200:9000,remaining=Math.max(0,minimum-(performance.now()-appPreloaderStarted));
  setTimeout(()=>{preloaderMinimumReached=true;revealPreparedWorkspace();},remaining);
 }
 if(document.readyState==='complete')finishAppLoading();else window.addEventListener('load',finishAppLoading,{once:true});
@@ -539,6 +539,14 @@ if(job?.state==='complete')enhanceAnalysisDashboard();
 // Presentation only; every control keeps its id, listeners and controller.
 for(const element of [document.querySelector('.workspace-topbar'),document.querySelector('#mainWorkspace>.heading'),$('comparisonFlow'),$('uploadPanel'),$('headersPanel'),$('sheetPanel')])element?.classList.add('ds');
 function setLucide(target,name){if(target)target.innerHTML=lucide(name);}
+// Help behind an info icon: shown on hover, focus or click, closed with Escape or by leaving the icon.
+function addInfo(row,id,name,content){
+ const info=document.createElement('button'),tip=document.createElement('div');
+ info.type='button';info.className='ds-info';info.setAttribute('aria-label',name);info.setAttribute('aria-describedby',id);info.append(lucideNode('info'));
+ tip.className='ds-info-tip';tip.id=id;tip.setAttribute('role','tooltip');tip.append(...content);row.append(info,tip);
+ info.addEventListener('click',()=>row.classList.toggle('is-open'));info.addEventListener('blur',()=>row.classList.remove('is-open'));
+ info.addEventListener('keydown',event=>{if(event.key==='Escape'&&row.classList.contains('is-open')){event.preventDefault();event.stopPropagation();row.classList.remove('is-open');}});
+}
 function lucideNode(name,className){const holder=document.createElement('span');holder.innerHTML=lucide(name,className);return holder.firstElementChild;}
 setLucide($('navNew').querySelector('.comparison-chevron'),'chevron-down');
 // Compare files menu: one inner wrapper lets the menu animate the space it takes, so the items below
@@ -554,7 +562,7 @@ setLucide($('navNew').querySelector('.comparison-chevron'),'chevron-down');
   $('navNew').setAttribute('aria-expanded','false');
   if(menu.classList.contains('is-closing'))return;
   if(menu.hidden)return;
-  const animate=!document.body.classList.contains('sidebar-collapsed')&&!document.body.classList.contains('reduce-motion')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animate=!document.body.classList.contains('sidebar-collapsed')&&!calmMotion();
   if(!animate){menu.hidden=true;return;}
   menu.classList.add('is-closing');closingTimer=setTimeout(finishClose,650);
  };
@@ -774,7 +782,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 // it is a visual copy, hidden from assistive technology, and removed when the animation ends.
 {
  const dialog=$('rerunDialog'),fab=$('recompareFab'),nativeShow=dialog.showModal.bind(dialog),nativeClose=dialog.close.bind(dialog);
- const reduced=()=>document.body.classList.contains('reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const reduced=()=>calmMotion();
  const OPEN_MS=1000,CLOSE_MS=900,GLIDE=.4,WIDEN=.7,EASE='cubic-bezier(.45,0,.2,1)';
  let running=null;
  function build(){
@@ -1097,7 +1105,7 @@ function renderVerdict(){
  function close(){
   toggle.setAttribute('aria-expanded','false');row.classList.remove('is-open');
   if(menu.hidden||menu.classList.contains('is-closing'))return;
-  if(document.body.classList.contains('sidebar-collapsed')||document.body.classList.contains('reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches){menu.hidden=true;return;}
+  if(document.body.classList.contains('sidebar-collapsed')||calmMotion()){menu.hidden=true;return;}
   menu.classList.add('is-closing');
   const finish=()=>{clearTimeout(closeTimer);if(menu.classList.contains('is-closing')){menu.classList.remove('is-closing');menu.hidden=true;}};
   menu.addEventListener('animationend',event=>{if(event.target===menu)finish();},{once:true});closeTimer=setTimeout(finish,650);
@@ -1127,10 +1135,15 @@ function renderVerdict(){
  form.classList.add('ds-lib-form');library.classList.add('ds-lib-list');
  const formHead=el('div','ds-lib-form-head');formHead.innerHTML=`<span class="ds-lib-form-icon">${lucide('package-x')}</span>`;const fh=el('div');fh.append(el('h3','','New container'),el('p','','Group keys to exclude, with a reason that appears in reports.'));formHead.append(fh);form.prepend(formHead);
  const addHint=(id,text)=>{const field=$(id);const hint=el('small','ds-field-hint',text);(field.closest('label')||field).after(hint);return hint;};
- addHint('containerReason','Shown in the HTML and Excel reports next to the excluded keys.');
- const valuesHint=addHint('containerValues','Comma-separated values. For composite keys use JSON tuples, e.g. [["001","A"]].');
- const parsed=el('span','ds-parse-count');valuesHint.append(parsed);
- const countKeys=()=>{const text=$('containerValues').value.trim();let n=0;if(text){if(text.startsWith('[')){try{n=JSON.parse(text).length;}catch(e){n=-1;}}else n=text.split(',').map(v=>v.trim()).filter(Boolean).length;}parsed.textContent=n<0?' · Check the JSON format':n?` · ${n} key${n===1?'':'s'} detected`:'';parsed.classList.toggle('is-error',n<0);};
+ // How to write the keys sits behind an info icon beside the label; under the field only the key count shows.
+ const parsed=addHint('containerValues','');parsed.classList.add('ds-parse-count');parsed.setAttribute('role','status');
+ {
+  const label=cPanel.querySelector('label[for=containerValues]'),row=el('div','ds-info-row');
+  const line=(text,example)=>{const p=el('p','',text);p.append(el('code','',example));return p;};
+  label.before(row);row.append(label);
+  addInfo(row,'containerValuesTip','How to enter key values',[line('Separate keys with commas:','001, 002, 003'),line('For keys made of several columns, use JSON:','[["001","A"],["002","B"]]')]);
+ }
+ const countKeys=()=>{const text=$('containerValues').value.trim();let n=0;if(text){if(text.startsWith('[')){try{n=new Set(JSON.parse(text).map(key=>JSON.stringify(key))).size;}catch(e){n=-1;}}else n=new Set(text.split(',').map(v=>v.trim()).filter(Boolean)).size;}parsed.textContent=n<0?'Check the JSON format':n?`${n} key${n===1?'':'s'} detected`:'';parsed.classList.toggle('is-error',n<0);};
  $('containerValues').addEventListener('input',countKeys);
  $('saveContainer').prepend(lucideNode('plus'));
  cPanel.querySelector('.enterprise-guidance')?.remove();
@@ -1271,7 +1284,9 @@ function renderVerdict(){
  const builder=drawer.querySelector('.comparison-rule-builder');
  const step=(n,text)=>{const h=document.createElement('div');h.className='ds-step-head';h.innerHTML=`<span>${n}</span><strong></strong>`;h.querySelector('strong').textContent=text;return h;};
  builder.prepend(step(1,'Choose columns'));
- builder.querySelector('.rule-options')?.before(step(2,'Choose how values are normalised'));
+ const second=step(2,'Choose how values are normalised');builder.querySelector('.rule-options')?.before(second);
+ builder.querySelector('.compact-help')?.remove();
+ addInfo(second,'ruleCombineTip','How rules combine',['Trim and case rules run before number or date rules.','New rules are added to the ones a column already has. A new tolerance or date format replaces the old one.','A column can have number rules or date rules, not both.'].map(text=>Object.assign(document.createElement('p'),{textContent:text})));
  $('addValueRule').className='primary';$('addValueRule').prepend(lucideNode('plus'));
 }
 
@@ -1483,7 +1498,7 @@ function renderVerdict(){
   panel.querySelector('.analysis-help').hidden=true;
   // Row actions become labelled icon buttons; a single-column view drops its repeated Column column.
   const table=$('analysisTable');
-  const icons={'All changes for this key':'scan-search','Comment':'message-square-text','View mismatching keys':'chevron-right','View this key':'chevron-right'};
+  const icons={'All mismatches for this key':'scan-search','Comment':'message-square-text','View mismatching keys':'chevron-right','View this key':'chevron-right'};
   function enhanceTable(){
    const rows=[...table.rows];if(!rows.length)return;
    const head=[...rows[0].cells],columnIndex=head.findIndex(cell=>cell.textContent==='Column');
@@ -1551,16 +1566,16 @@ function renderVerdict(){
   const loadNotesBeforeCount=loadNotes;loadNotes=async function(){await loadNotesBeforeCount();syncCount();};syncCount();
   comments.open=false;
   // The footer slides up when opened (by its header or a row's Comment button) and back down when closed.
-  const nativeOpen=Object.getOwnPropertyDescriptor(HTMLDetailsElement.prototype,'open'),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  const nativeOpen=Object.getOwnPropertyDescriptor(HTMLDetailsElement.prototype,'open');
   // A gentle ease-in-out: slow start, smooth middle, soft landing.
   const easing='cubic-bezier(.45,0,.2,1)';let slide=null;
   function slideComments(opening){
    const from=comments.getBoundingClientRect().height,borders=comments.offsetHeight-comments.clientHeight;
    slide?.cancel();comments.classList.toggle('is-expanded',opening);comments.classList.add('is-sliding');
    if(opening)nativeOpen.set.call(comments,true);
-   const to=opening?comments.getBoundingClientRect().height:summary.offsetHeight+borders,duration=reducedMotion.matches?0:opening?720:560;
+   const to=opening?comments.getBoundingClientRect().height:summary.offsetHeight+borders,duration=calmMotion()?0:opening?720:560;
    slide=comments.animate([{height:from+'px'},{height:to+'px'}],{duration,easing});
-   if(opening)for(const part of comments.children)if(part!==summary)part.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration,delay:reducedMotion.matches?0:120,easing,fill:'backwards'});
+   if(opening)for(const part of comments.children)if(part!==summary)part.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration,delay:calmMotion()?0:120,easing,fill:'backwards'});
    const finish=()=>{slide=null;comments.classList.remove('is-sliding');};
    slide.onfinish=()=>{finish();if(!opening)nativeOpen.set.call(comments,false);};slide.oncancel=finish;
   }
@@ -3857,10 +3872,13 @@ loadDiagnostics=async function(){
    const keyValue=$('analysisKey').value,keyText=keyValue===''?'':job.keys.length===1?keyValue:JSON.parse(keyValue).join(' / ');
    if(target==='cell')keyReach='one';else if(target==='key')keyReach='all';
    reach.classList.toggle('is-muted',keyish?!keyText:!column);
-   if(!keyish){reachLead.textContent=column?'Every mismatching key in':'Pick a column to comment on';reachToken.textContent=column;reachToken.hidden=!column;reachSwitch.hidden=true;}
+   if(!keyish){reachLead.textContent=column?'Every mismatching key in column':'Pick a column to comment on';reachToken.className='ds-note-token is-column';reachToken.textContent=column;reachToken.title=column;reachToken.hidden=!column;reachSwitch.hidden=true;}
    else if(!keyText){reachLead.textContent='Pick a key in the table to comment on it';reachToken.hidden=true;reachSwitch.hidden=true;}
-   else{reachLead.textContent='';reachToken.textContent=keyText;reachToken.hidden=false;reachSwitch.hidden=false;
-    reachButtons[1].textContent=column?`${column} only`:'';reachButtons[1].hidden=!column;
+   else{const parts=job.keys.length===1?[keyValue]:JSON.parse(keyValue);
+    reachLead.textContent='';reachToken.className='ds-note-token';reachToken.title=job.keys.map((name,i)=>`${name} ${parts[i]}`).join(', ');reachToken.hidden=false;
+    // The key is named as well as its value, so it can't be mistaken for a column.
+    reachToken.replaceChildren(...job.keys.flatMap((name,i)=>[make('span','ds-note-token-name',name),make('span','ds-note-token-value',String(parts[i]))]));reachSwitch.hidden=false;
+    reachButtons[1].replaceChildren(...(column?['column ',make('em','ds-scope-col',column),' only']:[]));reachButtons[1].hidden=!column;
     for(const button of reachButtons){const on=button.dataset.value===keyReach||!column;button.classList.toggle('is-on',on&&!button.hidden);button.setAttribute('aria-checked',String(on));}
     reachSwitch.dataset.lead='in';}
    for(const button of kindButtons){const on=button.dataset.value===status;button.classList.toggle('is-on',on);button.setAttribute('aria-checked',String(on));}
@@ -3876,7 +3894,7 @@ loadDiagnostics=async function(){
   remove.addEventListener('click',()=>{const note=current();confirmDelete(remove,note,note&&list.querySelector(`[data-note="${CSS.escape(JSON.stringify([note.column,note.key]))}"]`));});
   // Motion answers the action: the question slides in beside the button, and a deleted card folds away before the
   // list refreshes. Reduced motion skips both.
-  const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still=()=>calmMotion();
   const EASE='cubic-bezier(.33,1,.68,1)';
   function foldAway(card){
    if(still()||!card)return Promise.resolve();
@@ -3910,7 +3928,7 @@ loadDiagnostics=async function(){
     const card=make('article','ds-note-card '+tone),mark=make('span','ds-note-mark'),body=make('div','ds-note-body'),head=make('div','ds-note-head');
     card.dataset.note=JSON.stringify([note.column,note.key]);
     mark.append(lucideNode(glyph));
-    const where=note.column&&note.key?`${note.column} · ${job.keys.map((k,i)=>`${k} ${note.key[i]}`).join(', ')}`:note.column?`Column ${note.column} · all keys`:`Key ${job.keys.map((k,i)=>`${k} ${note.key[i]}`).join(', ')} · all columns`;
+    const where=note.column&&note.key?`Column ${note.column} · ${job.keys.map((k,i)=>`${k} ${note.key[i]}`).join(', ')}`:note.column?`Column ${note.column} · all keys`:`Key ${job.keys.map((k,i)=>`${k} ${note.key[i]}`).join(', ')} · all columns`;
     head.append(make('strong','',note.status),make('span','ds-note-where',where),make('time','ds-note-time',stamp(note.updated)));
     body.append(head,make('p','ds-note-text',note.comment||'No comment text.'));
     const tools=make('div','ds-note-tools'),edit=make('button','ds-note-icon'),del=make('button','ds-note-icon is-danger');edit.type=del.type='button';
@@ -4004,7 +4022,7 @@ loadDiagnostics=async function(){
    if(key)reach=column?'one':'all';
    form.classList.toggle('is-open',!!key);clear.hidden=!key;clear.setAttribute('aria-label',home?`Clear the key and return to ${home}`:'Clear the key');clear.title=clear.getAttribute('aria-label');
    scope.hidden=!home;scope.setAttribute('aria-label',key?'Columns shown for this key':'Where to look for the key');
-   options[1].textContent=home;
+   options[1].replaceChildren('column ',make('em','ds-scope-col',home));options[1].title=`Column ${home}`;
    for(const button of options){const on=button.dataset.value===reach;button.classList.toggle('is-on',on);button.setAttribute('aria-checked',String(on));}
    // The control names the open key and its columns, so the selection line steps aside.
    toolbar.querySelector('.ds-mismatch-where')?.classList.toggle('is-replaced',!!key);
@@ -4125,7 +4143,7 @@ loadDiagnostics=async function(){
     else{const shape=(diff.right_path||diff.left_path||'').replace(/\[\d+\]$/,'').replace(/\[\d+\]/g,'[*]'),rule=(jsonResult.rules||[]).find(r=>r.path===shape&&r.mode==='keyed');
      value.append(make('span','ds-json-word',word),make('code','',fields(diff.kind==='added'?diff.right_value:diff.left_value,rule?.field)));}
     button.append(path,value);button.title=`${word}: ${diff.left_path||'—'} → ${diff.right_path||'—'}`;
-    button.addEventListener('click',()=>{jsonDiffIndex=i-1;moveJsonDifference(1);$('jsonCodeView').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});
+    button.addEventListener('click',()=>{jsonDiffIndex=i-1;moveJsonDifference(1);$('jsonCodeView').scrollIntoView({block:'nearest',behavior:calmMotion()?'auto':'smooth'});});
     li.append(button);list.append(li);});
   }
   // Previous / Next (and the list) bring the current difference into the code view, a few lines from the top.
@@ -4136,5 +4154,101 @@ loadDiagnostics=async function(){
    list.querySelectorAll('.ds-json-change').forEach(button=>{const on=Number(button.dataset.index)===jsonDiffIndex;button.classList.toggle('is-current',on);button.setAttribute('aria-current',on?'true':'false');if(on)button.scrollIntoView({block:'nearest'});});
    return out;};
   syncFiles();
+ }
+}
+
+// Saved ignore-key containers can be edited in place. Every edit asks why, and the card keeps the history: when,
+// why, and which keys, name or reason changed. Finished comparisons keep the keys they ran with.
+{
+ const library=$('containerLibrary');
+ if(library&&typeof loadContainers==='function'){
+  const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
+  const stamp=at=>new Date(at*1000).toLocaleString(undefined,{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' IST';
+  const widthOf=text=>{if(text.trim().startsWith('[')){try{const first=JSON.parse(text)[0];if(Array.isArray(first))return first.length;}catch{}}return 1;};
+  // The distinct keys in the text, or null while it can't be read. The server checks it again on save.
+  const keysOf=text=>{const value=text.trim();if(!value)return null;
+   if(widthOf(value)>1||/^\[\s*\[/.test(value)){try{return new Set(JSON.parse(value).map(row=>JSON.stringify(row)));}catch{return null;}}
+   const found=value.match(/"(?:[^"]|"")*"|[^,]+/g)||[];return new Set(found.map(part=>{const key=part.trim();return /^".*"$/.test(key)?key.slice(1,-1).replace(/""/g,'"'):key;}).filter(Boolean));};
+  // Saving with a required field empty outlines it in red and moves there; typing in it clears the outline.
+  const flagEmpty=fields=>{const blank=fields.filter(control=>!control.value.trim());
+   for(const control of fields){if(blank.includes(control))control.setAttribute('aria-invalid','true');else control.removeAttribute('aria-invalid');}
+   blank[0]?.focus();return blank.length>0;};
+  const clearFlag=event=>{if(event.target.value?.trim())event.target.removeAttribute('aria-invalid');};
+  const createFields=['containerName','containerReason','containerValues'].map(id=>$(id));
+  for(const control of createFields)control.addEventListener('input',clearFlag);
+  $('saveContainer').addEventListener('click',()=>flagEmpty(createFields),{capture:true});
+  // One key as a pill. A key made of several columns shows its parts side by side in the same pill.
+  const pill=(key,composite)=>{const node=make('code','ds-key-pill');let parts=[key];if(composite)try{parts=JSON.parse(key);}catch{}parts.forEach(part=>node.append(make('span','',String(part))));return node;};
+  const PILLS=100;
+  const pillList=(keys,composite)=>{const box=make('div','ds-key-pills');box.append(...keys.slice(0,PILLS).map(key=>pill(key,composite)));
+   if(keys.length>PILLS){const more=make('button','ds-key-more',`Show all ${number(keys.length)}`);more.type='button';more.addEventListener('click',()=>more.replaceWith(...keys.slice(PILLS).map(key=>pill(key,composite))));box.append(more);}return box;};
+  const chips=(keys,tone,composite,total=keys.length)=>{const row=make('div','ds-ch-keys '+tone);row.append(make('span','ds-ch-sign',`${tone==='is-added'?'Added':'Removed'} ${number(total)}`));
+   for(const key of keys.slice(0,12))row.append(pill(key,composite));if(total>12)row.append(make('span','ds-ch-more',`and ${number(total-12)} more`));return row;};
+  const wording=(label,change)=>{const row=make('div','ds-ch-text');row.append(make('span','ds-ch-sign',label),make('del','',change.before),lucideNode('arrow-right'),make('ins','',change.after));return row;};
+  const iconButton=(glyph,label)=>{const button=make('button','ds-ch-icon');button.type='button';button.title=label;button.setAttribute('aria-label',label);button.append(lucideNode(glyph));return button;};
+  const section=(details,glyph,text,count)=>{const summary=details.querySelector('summary');summary.className='ds-ch-tool';const chevron=lucideNode('chevron-down');chevron.classList.add('ds-ch-chevron');summary.replaceChildren(lucideNode(glyph),make('span','',text));if(count)summary.append(make('span','ds-ch-badge',String(count)));summary.append(chevron);};
+
+  function historyOf(item){
+   const list=make('ol','ds-ch-history');
+   for(const entry of [...item.history].reverse()){
+    const li=make('li',entry.action==='created'?'is-created':''),head=make('div','ds-ch-head');
+    head.append(make('strong','',entry.action==='created'?'Created':entry.note),make('time','',stamp(entry.at)));li.append(head);
+    if(entry.keys){if(entry.keys.added_count)li.append(chips(entry.keys.added,'is-added',item.key_width>1,entry.keys.added_count));if(entry.keys.removed_count)li.append(chips(entry.keys.removed,'is-removed',item.key_width>1,entry.keys.removed_count));}
+    if(entry.name)li.append(wording('Name',entry.name));
+    if(entry.reason)li.append(wording('Reason',entry.reason));
+    list.append(li);}
+   if(item.history[0].action!=='created')list.append(make('li','is-created','Created before history was kept'));
+   return list;}
+
+  function edit(card,item){
+   if(card.querySelector('.ds-ch-editor'))return;
+   const form=make('form','ds-ch-editor'),field=(label,control,hint)=>{const box=make('label','ds-ch-field');box.append(make('span','',label),control);if(hint)box.append(make('small','',hint));form.append(box);return control;};
+   const name=field('Name',make('input'));name.value=item.name;name.maxLength=100;
+   const reason=field('Reason for excluding these keys',make('input'));reason.value=item.reason;reason.maxLength=2000;
+   const values=field('Keys',make('textarea','ds-ch-values'));values.value=item.values;values.spellcheck=false;
+   const diff=make('div','ds-ch-diff');diff.setAttribute('aria-live','polite');form.append(diff);
+   const note=field('Why are you changing it?',make('input','ds-ch-note'));note.maxLength=2000;note.placeholder='e.g. Account 333 was reopened';
+   const error=make('p','ds-ch-error');error.setAttribute('role','alert');error.hidden=true;
+   const actions=make('div','ds-ch-actions'),cancel=make('button','subtle','Cancel'),save=make('button','primary','Save changes');cancel.type='button';save.type='submit';
+   actions.append(cancel,save);form.append(error,actions);
+   const before=keysOf(item.values)||new Set();let saving=false,changed=false;
+   const sync=()=>{const after=keysOf(values.value);diff.replaceChildren();changed=name.value.trim()!==item.name||reason.value.trim()!==item.reason;
+    if(after){const added=[...after].filter(key=>!before.has(key)),removed=[...before].filter(key=>!after.has(key));if(added.length)diff.append(chips(added,'is-added',widthOf(values.value)>1));if(removed.length)diff.append(chips(removed,'is-removed',item.key_width>1));changed=changed||!!(added.length||removed.length);}
+    else diff.append(make('span','ds-ch-unread',values.value.trim()?'These keys can’t be read yet. Check the JSON format.':'Enter at least one key.'));
+    save.disabled=saving;};
+   const close=()=>{form.remove();card.classList.remove('is-editing');card.querySelector('.ds-ch-icon')?.focus();};
+   form.addEventListener('input',event=>{clearFlag(event);error.hidden=true;sync();});cancel.addEventListener('click',close);
+   form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();if(!saving)close();}if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();if(!save.disabled)form.requestSubmit();}});
+   form.addEventListener('submit',async event=>{event.preventDefault();if(saving)return;
+    const fail=text=>{error.textContent=text;error.hidden=false;};
+    if(flagEmpty([name,reason,values,note])){fail('Fill in the fields outlined in red.');return;}
+    if(!keysOf(values.value)){values.setAttribute('aria-invalid','true');values.focus();return;}
+    if(!changed){fail('Nothing has changed. Edit the name, reason or keys first.');return;}
+    saving=true;save.textContent='Saving…';sync();
+    try{await api('/api/key-containers',{id:item.id,name:name.value,reason:reason.value,values:values.value,key_width:widthOf(values.value),change_reason:note.value,revision:(item.history||[]).length});
+     await loadContainers();
+     const fresh=library.querySelector(`[data-container="${item.id}"]`),history=fresh?.querySelector('.ds-ch-log');if(history)history.open=true;fresh?.scrollIntoView({block:'nearest'});fresh?.querySelector('.ds-ch-icon')?.focus({preventScroll:true});
+    }catch(problem){error.textContent=problem.message||String(problem);error.hidden=false;}
+    finally{saving=false;save.textContent='Save changes';sync();}});
+   card.classList.add('is-editing');card.append(form);sync();values.focus();values.setSelectionRange(values.value.length,values.value.length);}
+
+  function decorate(){
+   [...library.querySelectorAll('.container-card')].forEach((card,i)=>{
+    const item=keyContainers[i];if(!item||card.dataset.container)return;card.dataset.container=item.id;
+    const button=iconButton('pencil',`Edit ${item.name}`);button.addEventListener('click',()=>edit(card,item));card.append(button);
+    const keys=card.querySelector('details'),tools=make('div','ds-ch-tools');section(keys,'key-round','Keys');
+    const distinct=keysOf(item.values);if(distinct){keys.querySelector('pre')?.replaceWith(pillList([...distinct],item.key_width>1));
+     const count=card.querySelector('.ds-card-meta .ds-badge');if(count)count.textContent=`${number(distinct.size)} key${distinct.size===1?'':'s'}`;}
+    const edits=(item.history||[]).filter(entry=>entry.action==='edited'),last=edits[edits.length-1];
+    if(last){const line=make('p','ds-ch-last');line.append(make('span','',`Changed ${stamp(last.at)}`),make('strong','',last.note));card.append(line);}
+    card.append(tools);tools.append(keys);
+    if(item.history?.length){const log=make('details','ds-ch-log');log.append(make('summary',''),historyOf(item));section(log,'history','History',edits.length);tools.append(log);}
+   });}
+  const loadBefore=loadContainers;loadContainers=async function(...args){const result=await loadBefore.apply(this,args);
+   // Let the library repaint (title row, key count) before the card gains its tools.
+   await Promise.resolve();decorate();
+   // The form is empty again after a save, so its "3 keys detected" goes too.
+   if(!$('containerValues').value)$('containerValues').dispatchEvent(new Event('input',{bubbles:true}));return result;};
+  decorate();
  }
 }
