@@ -6,7 +6,8 @@
 #workspaceSidebar,#sidebarTooltip,#comparisonMenu{font-family:Inter,"Segoe UI",Arial,sans-serif}
 /* Expanded sidebar: the T's stem, the "D" of DATA COMPARE and the "C" of the COMPARE group label share one vertical line. */
 body:not(.sidebar-collapsed) #workspaceSidebar .brand-logo{margin-left:-1.9px}
-body:not(.sidebar-collapsed) #workspaceSidebar .sidebar-product{left:19.7px}
+/* "Data Compare" starts under the T's stem, 6.25px in from the logo's left edge (logo at 19.7px, D's side bearing ~0.7px). */
+body:not(.sidebar-collapsed) #workspaceSidebar .sidebar-product{left:25.2px}
 /* The logo starts at the same left edge as "Data Compare" (the logo image has a -1.9px margin and its T sits at
    its left edge), so the two stay aligned whatever the sidebar's width. */
 body:not(.sidebar-collapsed) #workspaceSidebar .brand{left:21.6px;transform:none}
@@ -1697,13 +1698,13 @@ body.reduce-motion #projectsPanel.pj .pj-bar-fill{animation:none}
 .enterprise-ui #historyPanel>.section-title{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-4)}
 .enterprise-ui #historyPanel>.section-title>div:first-child{flex:1;min-width:0}
 .enterprise-ui #historyPanel>.section-title p{margin:0}
-.enterprise-ui #historyPanel .ds-history-head-actions{display:flex;align-items:center;gap:var(--space-2);flex:none}
-.enterprise-ui #historyPanel .ds-history-head-actions #reset{height:36px;margin:0;white-space:nowrap}
+.enterprise-ui .ds-history-head-actions{display:flex;align-items:center;gap:var(--space-2);flex:none}
+.enterprise-ui .ds-history-head-actions #reset{height:36px;margin:0;white-space:nowrap}
 @media (max-width:700px){
  .enterprise-ui #historyPanel>.section-title{flex-wrap:wrap}
  .enterprise-ui #historyPanel>.section-title>div:first-child{flex:1 1 100%}
- .enterprise-ui #historyPanel .ds-history-head-actions{flex:1 1 100%;min-width:0}
- .enterprise-ui #historyPanel .ds-history-head-actions #reset{flex:1;min-width:0}
+ .enterprise-ui .ds-history-head-actions{flex:1 1 100%;min-width:0}
+ .enterprise-ui .ds-history-head-actions #reset{flex:1;min-width:0}
 }
 
 /* Verdict: the opening answer on the Analysis page — overall cell match, a sentence, and the column strip. */
@@ -2674,14 +2675,14 @@ body.is-results-view.enterprise-ui #results .analysis-heading-copy>:not(.analysi
 #containersPanel .ds-parse-count:empty{display:none}
 #containersPanel .ds-info-row{position:relative;display:flex;align-items:center;gap:4px;margin:4px 0 -4px}
 #containersPanel .ds-info-row label{margin:0}
-:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info{display:grid;place-items:center;width:24px;height:24px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;color:#5d7180;cursor:help}
-:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info svg{width:15px;height:15px}
-:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info:hover,:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .is-open .ds-info{color:#007b99;background:#e7f5f8}
-:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
-:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info-tip{position:absolute;z-index:5;left:0;bottom:calc(100% + 6px);display:none;gap:8px;width:max-content;max-width:100%;box-sizing:border-box;padding:11px 14px;border-radius:10px;background:#002b40;color:#dce8ee;box-shadow:0 8px 24px rgba(0,43,64,.22);font-size:12.5px;line-height:1.45}
-:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info:hover+.ds-info-tip,:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info:focus-visible+.ds-info-tip,:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .is-open .ds-info-tip{display:grid}
-:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info-tip p{display:grid;gap:2px;margin:0;color:inherit;font-size:inherit}
-:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog) .ds-info-tip code{color:#fff;font-family:var(--font-mono);font-size:12px}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .ds-info{display:grid;place-items:center;width:24px;height:24px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;color:#5d7180;cursor:help}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .ds-info svg{width:15px;height:15px}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .ds-info:hover,:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .is-open .ds-info{color:#007b99;background:#e7f5f8}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .ds-info:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .ds-info-tip{position:absolute;z-index:5;left:0;bottom:calc(100% + 6px);display:none;gap:8px;width:max-content;max-width:100%;box-sizing:border-box;padding:11px 14px;border-radius:10px;background:#002b40;color:#dce8ee;box-shadow:0 8px 24px rgba(0,43,64,.22);font-size:12.5px;line-height:1.45}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .ds-info:hover+.ds-info-tip,:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .ds-info:focus-visible+.ds-info-tip,:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .is-open .ds-info-tip{display:grid}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .ds-info-tip p{display:grid;gap:2px;margin:0;color:inherit;font-size:inherit}
+:is(#containersPanel,#comparisonRulesDrawer,#rerunDialog,.ds-history-head-actions) .ds-info-tip code{color:#fff;font-family:var(--font-mono);font-size:12px}
 
 /* Comparison rules drawer in one view: only the column list gives up height, and it scrolls inside itself. */
 .ds-step-head{position:relative}
@@ -2749,3 +2750,96 @@ html.calm-motion body.enterprise-ui :is(#pipelineGraph .pg-node.is-active .pg-ic
 html.calm-motion body :is(#appPreloader>img,img.tu-loader){content:url("/assets/tu-favicon.svg");animation:calm-fade 1.6s steps(8) infinite!important}
 html.calm-motion body :is(.workspace-topbar,.workspace-transition-loader,#recompareFab){backdrop-filter:none!important}
 html.calm-motion body dialog::backdrop{backdrop-filter:none!important}
+
+/* Job history: the clean-up policy opens below its icon, right-aligned to stay inside the page. */
+#mainWorkspace .ds-history-head-actions .ds-info-holder{position:relative;display:flex}
+#mainWorkspace .ds-history-head-actions .ds-info-holder[hidden]{display:none}
+#mainWorkspace .ds-history-head-actions .ds-info{width:36px;height:36px}
+#mainWorkspace .ds-history-head-actions .ds-info svg{width:17px;height:17px}
+#mainWorkspace .ds-history-head-actions .ds-info-tip{left:auto;right:0;bottom:auto;top:calc(100% + 6px);width:340px;max-width:min(340px,80vw);z-index:30}
+/* On Job history the actions sit on the page title's line; the card's own title row is then empty and goes. */
+#mainWorkspace>.heading.ds.has-history-tools{align-items:center}
+#mainWorkspace>.heading.ds .ds-history-head-actions{margin-left:auto}
+#historyPanel.has-tools-above>.section-title{display:none}
+/* Job history fills the window (height set in enterprise.js); the table shrinks to scroll, the pager sits at the foot. */
+.enterprise-ui #historyPanel.has-tools-above:not([hidden]){display:flex;flex-direction:column;box-sizing:border-box;height:var(--history-h,auto);margin-bottom:0}
+.enterprise-ui #historyPanel.has-tools-above>.table-scroll{flex:0 1 auto;min-height:0;max-height:none}
+.enterprise-ui #historyPanel.has-tools-above>.list-navigation{flex:none;margin-top:auto;padding-top:var(--space-3)}
+
+/* ── Job history as a ledger of runs ───────────────────────────────────────────────────────────────────────────────
+   Runs are grouped by day (IST). The match % is the one strong figure, coloured by how clean the run was; everything
+   else stays quiet. Selectors start at #historyPanel so they win over the generic .enterprise-ui table styles. */
+#historyPanel{--hx-line:#e3eaee;--hx-ink:#002b40;--hx-muted:#5b7182;--hx-faint:#8a9ba8}
+#historyPanel .hx-tools{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;margin:0 0 var(--space-4)}
+#historyPanel .hx-search{position:relative;display:flex;align-items:center;flex:0 1 300px;min-width:200px;margin:0}
+#historyPanel .hx-search svg{position:absolute;left:11px;width:15px;height:15px;color:var(--hx-faint);pointer-events:none}
+#historyPanel .hx-search input{width:100%;height:36px;margin:0;padding:0 12px 0 34px;border:1px solid #d5e0e6;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:var(--hx-ink)}
+#historyPanel .hx-search input:focus-visible{outline:0;border-color:#007b99;box-shadow:0 0 0 3px #007b9926}
+#historyPanel .hx-filters{display:flex;gap:2px;padding:3px;border-radius:9px;background:#eef3f6}
+#historyPanel .hx-filters button{display:inline-flex;align-items:center;gap:6px;height:30px;min-height:0;margin:0;padding:0 11px;border:0;border-radius:7px;background:transparent;color:var(--hx-muted);font:500 12.5px/1 var(--font-sans);box-shadow:none;cursor:pointer}
+#historyPanel .hx-filters button[hidden]{display:none}
+#historyPanel .hx-filters button:hover{color:var(--hx-ink)}
+#historyPanel .hx-filters button.is-on{background:#fff;color:var(--hx-ink);font-weight:650;box-shadow:0 1px 2px #002b401f,0 0 0 1px #002b400d}
+#historyPanel .hx-filters button:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+#historyPanel .hx-count{font-variant-numeric:tabular-nums;color:var(--hx-faint);font-weight:500}
+#historyPanel .hx-filters button.is-on .hx-count{color:#007b99}
+
+#historyPanel>.table-scroll{border:1px solid var(--hx-line);border-radius:10px;background:#fff}
+#historyPanel table.hx-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;color:var(--hx-ink)}
+#historyPanel table.hx-table thead th{position:sticky;top:0;z-index:2;padding:10px 16px;background:#f6f9fa;border-bottom:1px solid var(--hx-line);color:var(--hx-muted);font:600 12px/1.2 var(--font-sans);text-align:left;white-space:nowrap}
+#historyPanel table.hx-table td{min-width:0;padding:12px 16px;border-bottom:1px solid #eef2f4;background:transparent;vertical-align:middle}
+#historyPanel table.hx-table tbody:last-child tr:last-child td{border-bottom:0}
+#historyPanel table.hx-table tr.hx-run:hover td{background:#f7fbfc}
+
+/* Days: a firmer rule between days; the date sits once in the When column, above the first run's time. */
+#historyPanel table.hx-table tbody.hx-day+tbody.hx-day tr:first-child td{border-top:1px solid #cfdbe2}
+#historyPanel table.hx-table tbody.hx-day tr:last-child td{border-bottom:0}
+#historyPanel .hx-table .hx-time{width:128px;white-space:nowrap;vertical-align:top;color:var(--hx-muted);font-variant-numeric:tabular-nums}
+#historyPanel .hx-table td.hx-time{padding-top:15px}
+#historyPanel .hx-date{display:block;margin:0 0 3px;color:var(--hx-ink);font-weight:650;font-size:13px}
+#historyPanel .hx-clock{display:block;font-size:12.5px}
+#historyPanel .hx-table td.hx-files{width:auto}
+#historyPanel .hx-pair{display:flex;align-items:center;gap:8px;min-width:0;font-weight:550}
+#historyPanel .hx-file{min-width:0;max-width:44%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#historyPanel .hx-arrow{flex:none;width:14px;height:14px;color:#00a6ca}
+#historyPanel .hx-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;color:var(--hx-faint);font-size:12px}
+#historyPanel .hx-meta strong{color:var(--hx-muted);font-weight:600}
+
+/* The match %: large tabular figure with a band dot. Clean runs are green, near-clean cyan, then amber and red. */
+#historyPanel .hx-table .hx-match{width:150px;white-space:nowrap}
+#historyPanel .hx-rate{display:inline-flex;align-items:center;gap:8px;font:650 15px/1 var(--font-sans);font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:var(--hx-ink)}
+#historyPanel .hx-rate::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+#historyPanel .hx-rate.is-clean::before{background:#2b8b65}
+#historyPanel .hx-rate.is-near::before{background:#00a6ca}
+#historyPanel .hx-rate.is-warn::before{background:#e9ba37}
+#historyPanel .hx-rate.is-low::before{background:#ce6256}
+#historyPanel .hx-rate.is-low{color:#a8473c}
+
+#historyPanel .hx-table .hx-storage{width:190px;white-space:nowrap;color:var(--hx-muted);font-variant-numeric:tabular-nums}
+#historyPanel .hx-free{height:24px;min-height:0;margin:0 0 0 8px;padding:0 8px;border:1px solid #d5e0e6;border-radius:6px;background:#fff;color:#007b99;font:500 11.5px/1 var(--font-sans);box-shadow:none;cursor:pointer}
+#historyPanel .hx-free:hover{border-color:#007b99}
+#historyPanel .hx-table .hx-actions{width:1%;white-space:nowrap;text-align:right}
+#historyPanel .hx-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-height:0;margin:0 0 0 6px;padding:0 12px;border:1px solid #d5e0e6;border-radius:8px;background:#fff;color:var(--hx-ink);font:550 12.5px/1 var(--font-sans);box-shadow:none;cursor:pointer;vertical-align:middle}
+#historyPanel .hx-actions button svg{width:14px;height:14px}
+#historyPanel .hx-actions .hx-open:hover{border-color:#007b99;color:#007b99}
+#historyPanel .hx-actions .hx-delete{width:32px;padding:0;color:var(--hx-faint)}
+#historyPanel .hx-actions .hx-delete:hover{border-color:color-mix(in srgb,#ce6256 45%,#fff);color:#ce6256}
+#historyPanel .hx-actions button:focus-visible,#historyPanel .hx-free:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+#historyPanel .hx-actions button:disabled{opacity:.45;cursor:not-allowed}
+
+#historyPanel .hx-empty{display:grid;justify-items:center;gap:12px;padding:56px 16px;text-align:center;color:var(--hx-muted)}
+#historyPanel .hx-empty[hidden]{display:none}
+#historyPanel .hx-empty p{margin:0;font-size:14px}
+#historyPanel .list-navigation[hidden]{display:none}
+#historyPanel .list-navigation span{color:var(--hx-faint);font-size:12px}
+
+/* Narrow windows: storage folds away (its total is on Open's job page), files wrap. */
+@media (max-width:900px){
+ #historyPanel .hx-table .hx-storage{display:none}
+ #historyPanel .hx-file{max-width:none;white-space:normal;overflow-wrap:anywhere}
+ #historyPanel .hx-pair{flex-wrap:wrap}
+ #historyPanel .hx-search{flex:1 1 100%}
+}
+
+/* Open sidebar: the collapse control spans the logo, so it shows no hover highlight (keyboard focus still shows). */
+body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar .sidebar-toggle:hover{background:transparent;border-color:transparent;color:inherit;box-shadow:none}

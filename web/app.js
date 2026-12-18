@@ -671,21 +671,129 @@ async function renderPipeline(){
   $('logDownload').href=downloadUrl('run.log');
   if(log.text.length>=60000)pollTimer=setTimeout(()=>refresh().catch(pollError),300);
 }
+let lastHistory=null;
 async function loadHistory(){
-  const result=await api('/api/jobs?offset='+historyOffset);if(!['historyPanel','containersPanel','jsonPanel','docsPanel','storagePanel','analysisPanel','profilesPanel','notificationsPanel'].includes(currentView))return;
+  const result=await api(`/api/jobs?offset=${historyOffset}${historyState?'&state='+historyState:''}${historyQuery?'&q='+encodeURIComponent(historyQuery):''}`);lastHistory=result;if(!['historyPanel','containersPanel','jsonPanel','docsPanel','storagePanel','analysisPanel','profilesPanel','notificationsPanel'].includes(currentView))return;
   $('cleanupPolicy').textContent=(result.retention_days?`Inactive jobs and all uploaded files, scratch data and reports are automatically deleted after ${result.retention_days} days. Download reports before expiry. Active jobs are protected.`:'Automatic cleanup is disabled. Delete unneeded jobs to reclaim disk space.')+(result.analysis_retention_days?` Mismatch-analysis data is cleared after ${result.analysis_retention_days} days unused and rebuilds when needed.`:'');
-  const table=$('historyTable');table.replaceChildren();
-  const header=document.createElement('tr');for(const label of ['Created','Files','Status','Changed cells','Storage','Action']){const th=document.createElement('th');th.textContent=label;header.append(th);}const head=document.createElement('thead');head.append(header);table.append(head);
-  const body=document.createElement('tbody');
-  for(const item of result.jobs){const row=document.createElement('tr');for(const text of [new Date(item.created*1000).toLocaleString(),`${item.files.left.name}${item.files.left.sheet?' ['+item.files.left.sheet+']':''} ↔ ${item.files.right.name}${item.files.right.sheet?' ['+item.files.right.sheet+']':''}`,item.state,item.changed_cells==null?'—':number(item.changed_cells)]){const cell=document.createElement('td');cell.textContent=text;row.append(cell);}
-    // Storage: total on disk, with the breakdown on hover. Analysis data can be freed; it rebuilds on demand.
-    {const sizes=item.sizes||{},total=Object.values(sizes).reduce((sum,value)=>sum+value,0),storage=document.createElement('td');storage.className='history-storage';
-     storage.textContent=bytes(total);storage.title=`Uploads ${bytes(sizes.uploads||0)} · Reports ${bytes(sizes.reports||0)} · Analysis ${bytes(sizes.analysis||0)} (rebuildable) · Temporary ${bytes(sizes.temporary||0)}`;
-     if(sizes.analysis&&item.can_manage!==false&&!item.busy){const free=document.createElement('button');free.className='subtle history-free';free.textContent=`Free ${bytes(sizes.analysis)}`;free.title='Delete this job’s mismatch-analysis data. It rebuilds automatically when you open the mismatch drawer.';
-      free.addEventListener('click',async()=>{free.disabled=true;try{const result=await api(`/api/jobs/${item.id}/analysis`,undefined,'DELETE');if(typeof notify==='function')notify('success','Analysis space freed',`${bytes(result.freed)} reclaimed. It rebuilds when you open the mismatch drawer.`);await loadHistory();}catch(error){showError(error);free.disabled=false;}});storage.append(free);}
-     row.append(storage);}
-    const cell=document.createElement('td');const button=document.createElement('button');button.className='subtle';button.textContent='Open';button.disabled=uploading;button.setAttribute('aria-label',`Open comparison ${item.id}`);button.addEventListener('click',()=>openJob(item.id).catch(showError));cell.append(button);const remove=document.createElement('button');remove.className='subtle';remove.textContent='Delete';remove.disabled=item.can_manage===false||item.busy||uploading;remove.hidden=item.can_manage===false;remove.setAttribute('aria-label',`Delete comparison ${item.id}`);remove.addEventListener('click',async()=>{if(!confirm('Permanently delete this job, uploaded copies, logs and all reports? Original files on your computer are unaffected.'))return;remove.disabled=true;try{await api('/api/jobs/'+item.id,undefined,'DELETE');if(localStorage.getItem('keywise-job')===item.id)localStorage.removeItem('keywise-job');if(job?.id===item.id){clearTimeout(pollTimer);job=null;hydratedId=null;renderedId=null;viewingHistoryJob=false;syncNavigation();}await loadHistory();}catch(error){showError(error);remove.disabled=false;}});cell.append(remove);row.append(cell);body.append(row);}table.append(body);
-  $('historyRange').textContent=result.total?`${historyOffset+1}–${Math.min(historyOffset+25,result.total)} of ${result.total} saved jobs`:'No comparisons yet.';$('historyPrev').disabled=historyOffset===0;$('historyNext').disabled=historyOffset+25>=result.total;
+  renderHistory(result);
+}
+// Job history as a ledger of runs grouped by day (IST). Each run shows its two files and match key, the match % in its
+// band colour (or its status while it is not complete), its storage, and Open / Delete. Search and the status filter
+// run on the server, so they cover every page.
+let historyQuery='',historyState='';
+// Lucide icon from the sprite (this file loads before enterprise.js, which defines lucideNode).
+function hxIcon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');svg.setAttribute('class','lucide');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');use.setAttribute('href','/assets/lucide-sprite.svg#'+name);svg.append(use);return svg;}
+const HISTORY_TZ={timeZone:'Asia/Kolkata'};
+const historyDay=at=>new Date(at*1000).toLocaleDateString('en-CA',HISTORY_TZ);
+function historyDayLabel(key){
+  const today=historyDay(Date.now()/1000),yesterday=historyDay(Date.now()/1000-86400);
+  if(key===today)return 'Today';if(key===yesterday)return 'Yesterday';
+  const at=new Date(key+'T12:00:00+05:30'),sameYear=key.slice(0,4)===today.slice(0,4);
+  return at.toLocaleDateString(undefined,{...HISTORY_TZ,weekday:'short',day:'numeric',month:'short',...(sameYear?{}:{year:'numeric'})});
+}
+function historyDuration(seconds){
+  if(seconds==null)return '';if(seconds<1)return 'under 1 s';seconds=Math.round(seconds);
+  if(seconds<60)return `${seconds} s`;if(seconds<3600)return `${Math.round(seconds/60)} min`;
+  return `${Math.floor(seconds/3600)} h ${Math.round(seconds%3600/60)} min`;
+}
+const HISTORY_STATES={running:'Running',queued:'Queued',preparing:'Preparing',uploading:'Uploading',ready:'Not started',error:'Failed',cancelled:'Cancelled',complete:'Complete'};
+function historyMatch(item){
+  const cell=document.createElement('td');cell.className='hx-match';
+  if(item.state==='complete'&&item.changed_cells!=null&&item.compared_cells){
+    const value=100*(1-item.changed_cells/item.compared_cells),text=value.toFixed(4);
+    const rate=document.createElement('span');rate.className='hx-rate '+(item.changed_cells===0?'is-clean':value>=99?'is-near':value>=95?'is-warn':'is-low');
+    // A run with any mismatch never reads as 100%.
+    rate.textContent=(item.changed_cells&&text==='100.0000'?'>99.9999':text)+'%';
+    rate.title=`${number(item.compared_cells-item.changed_cells)} of ${number(item.compared_cells)} compared cells match`;
+    cell.append(rate);
+  }else if(item.state==='complete'){cell.textContent='—';}
+  else{const state=document.createElement('span');state.className='ds-state is-'+item.state;state.textContent=HISTORY_STATES[item.state]||item.state;cell.append(state);}
+  return cell;
+}
+function historyFiles(item){
+  const cell=document.createElement('td');cell.className='hx-files';
+  const pair=document.createElement('div');pair.className='hx-pair';
+  const name=side=>{const f=item.files[side],span=document.createElement('span');span.className='hx-file';span.textContent=f.name+(f.sheet?` [${f.sheet}]`:'');span.title=span.textContent;return span;};
+  const arrow=hxIcon('arrow-left-right');arrow.classList.add('hx-arrow');
+  pair.append(name('left'),arrow,name('right'));cell.append(pair);
+  const meta=document.createElement('div');meta.className='hx-meta';
+  if(item.keys?.length){const key=document.createElement('span');key.append('Matched on ',Object.assign(document.createElement('strong'),{textContent:item.keys.join(', ')}));meta.append(key);}
+  const took=historyDuration(item.elapsed_seconds);if(took&&item.state==='complete')meta.append(Object.assign(document.createElement('span'),{textContent:'Took '+took}));
+  if(meta.childElementCount)cell.append(meta);
+  return cell;
+}
+function historyStorage(item){
+  const sizes=item.sizes||{},total=Object.values(sizes).reduce((sum,value)=>sum+value,0),storage=document.createElement('td');storage.className='hx-storage';
+  storage.append(Object.assign(document.createElement('span'),{textContent:bytes(total)}));
+  storage.title=`Uploads ${bytes(sizes.uploads||0)}, reports ${bytes(sizes.reports||0)}, analysis ${bytes(sizes.analysis||0)} (rebuilds when needed), temporary ${bytes(sizes.temporary||0)}`;
+  // Analysis data can be freed; it rebuilds when the mismatch drawer opens.
+  if(sizes.analysis&&item.can_manage!==false&&!item.busy){const free=document.createElement('button');free.className='hx-free';free.type='button';free.textContent=`Free ${bytes(sizes.analysis)}`;free.title='Delete this job’s mismatch-analysis data. It rebuilds automatically when you open the mismatch drawer.';
+    free.addEventListener('click',async()=>{free.disabled=true;try{const result=await api(`/api/jobs/${item.id}/analysis`,undefined,'DELETE');if(typeof notify==='function')notify('success','Analysis space freed',`${bytes(result.freed)} reclaimed. It rebuilds when you open the mismatch drawer.`);await loadHistory();}catch(error){showError(error);free.disabled=false;}});storage.append(free);}
+  return storage;
+}
+function historyActions(item){
+  const cell=document.createElement('td');cell.className='hx-actions';
+  const open=document.createElement('button');open.type='button';open.className='hx-open';open.append(hxIcon('external-link'),Object.assign(document.createElement('span'),{textContent:'Open'}));
+  open.disabled=uploading;open.setAttribute('aria-label',`Open ${item.files.left.name} and ${item.files.right.name}`);open.addEventListener('click',()=>openJob(item.id).catch(showError));cell.append(open);
+  if(item.can_manage!==false){const remove=document.createElement('button');remove.type='button';remove.className='hx-delete';remove.append(hxIcon('trash-2'));remove.title='Delete job';remove.setAttribute('aria-label',`Delete the comparison of ${item.files.left.name} and ${item.files.right.name}`);remove.disabled=item.busy||uploading;
+    remove.addEventListener('click',async()=>{if(!confirm('Permanently delete this job, uploaded copies, logs and all reports? Original files on your computer are unaffected.'))return;remove.disabled=true;try{await api('/api/jobs/'+item.id,undefined,'DELETE');if(localStorage.getItem('keywise-job')===item.id)localStorage.removeItem('keywise-job');if(job?.id===item.id){clearTimeout(pollTimer);job=null;hydratedId=null;renderedId=null;viewingHistoryJob=false;syncNavigation();}await loadHistory();}catch(error){showError(error);remove.disabled=false;}});
+    cell.append(remove);}
+  return cell;
+}
+function renderHistory(result){
+  const table=$('historyTable');table.replaceChildren();table.className='hx-table';
+  const head=document.createElement('thead'),header=document.createElement('tr');
+  for(const [label,className] of [['When','hx-time'],['Files','hx-files'],['Match','hx-match'],['Storage','hx-storage'],['','hx-actions']]){const th=document.createElement('th');th.scope='col';th.className=className;th.textContent=label;if(!label)th.append(Object.assign(document.createElement('span'),{className:'visually-hidden',textContent:'Actions'}));header.append(th);}
+  head.append(header);table.append(head);
+  const days=new Map();for(const item of result.jobs){const key=historyDay(item.created);if(!days.has(key))days.set(key,[]);days.get(key).push(item);}
+  for(const [key,items] of days){
+    // One tbody per day. The day is named once, in the first run's When cell; later runs show only their time.
+    const body=document.createElement('tbody');body.className='hx-day';
+    items.forEach((item,index)=>{
+      const row=document.createElement('tr');row.className='hx-run is-'+item.state;
+      const time=document.createElement('td');time.className='hx-time';
+      if(index===0){const day=document.createElement('strong');day.className='hx-date';day.textContent=historyDayLabel(key);time.append(day);}
+      time.append(Object.assign(document.createElement('span'),{className:'hx-clock',textContent:new Date(item.created*1000).toLocaleTimeString(undefined,{...HISTORY_TZ,hour:'2-digit',minute:'2-digit'})}));
+      time.title=new Date(item.created*1000).toLocaleString(undefined,{...HISTORY_TZ,dateStyle:'medium',timeStyle:'medium'})+' IST';
+      row.append(time,historyFiles(item),historyMatch(item),historyStorage(item),historyActions(item));body.append(row);
+    });
+    table.append(body);
+  }
+  // Empty: nothing yet, or nothing matches the search and filter.
+  const empty=$('historyPanel').querySelector('.hx-empty')||Object.assign(document.createElement('div'),{className:'hx-empty'});
+  const filtered=!!(historyQuery||historyState);empty.hidden=!!result.jobs.length;
+  if(!result.jobs.length){
+    empty.replaceChildren(Object.assign(document.createElement('p'),{textContent:filtered?'No runs match this search.':'No comparisons yet. Start one with New comparison.'}));
+    if(filtered){const clear=document.createElement('button');clear.type='button';clear.className='subtle';clear.textContent='Clear search and filter';clear.addEventListener('click',()=>{historyQuery='';historyState='';historyOffset=0;$('historySearch').value='';loadHistory().catch(showError);});empty.append(clear);}
+    $('historyPanel').querySelector('.table-scroll').after(empty);
+  }
+  syncHistoryFilters(result.counts||{});
+  $('historyRange').textContent=result.total?`${historyOffset+1}–${Math.min(historyOffset+25,result.total)} of ${number(result.total)} ${result.total===1?'run':'runs'}`:'';
+  $('historyPrev').disabled=historyOffset===0;$('historyNext').disabled=historyOffset+25>=result.total;
+  $('historyPanel').querySelector('.list-navigation').hidden=result.total<=25&&historyOffset===0;
+}
+// The search box and status filter above the ledger.
+const historyTools=document.createElement('div');historyTools.className='hx-tools';
+{
+  const field=document.createElement('label');field.className='hx-search';
+  const input=Object.assign(document.createElement('input'),{id:'historySearch',type:'search',placeholder:'Find a file',autocomplete:'off',spellcheck:false});input.setAttribute('aria-label','Find a run by file name');
+  field.append(hxIcon('search'),input);
+  const filters=document.createElement('div');filters.id='historyFilters';filters.className='hx-filters';filters.setAttribute('role','radiogroup');filters.setAttribute('aria-label','Show runs');
+  for(const [value,label] of [['','All'],['complete','Complete'],['active','In progress'],['failed','Failed']]){
+    const button=document.createElement('button');button.type='button';button.dataset.value=value;button.setAttribute('role','radio');
+    button.append(Object.assign(document.createElement('span'),{textContent:label}),Object.assign(document.createElement('span'),{className:'hx-count'}));
+    button.addEventListener('click',()=>{historyState=value;historyOffset=0;loadHistory().catch(showError);});filters.append(button);
+  }
+  let timer=0;input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{historyQuery=input.value.trim();historyOffset=0;loadHistory().catch(showError);},250);});
+  historyTools.append(field,filters);$('historyPanel').querySelector('.table-scroll').before(historyTools);
+}
+function syncHistoryFilters(counts){
+  for(const button of $('historyFilters').children){
+    const value=button.dataset.value,on=value===historyState,count=counts[value||'all'];
+    button.classList.toggle('is-on',on);button.setAttribute('aria-checked',String(on));
+    button.querySelector('.hx-count').textContent=count==null?'':number(count);
+    button.hidden=!!value&&!count&&!on;
+  }
 }
 async function openJob(id){
   if(uploading){showError('Pause the upload before opening another job.');return;}
@@ -1597,7 +1705,7 @@ function renderRuleEditor(){
     title.textContent=rule.column;title.title=rule.column;desc.className='rule-chips';desc.setAttribute('aria-label',ruleDescription(rule));
     for(const text of ruleChips(rule)){const chip=document.createElement('span');chip.className='rule-chip';chip.textContent=text;desc.append(chip);}
     remove.className='subtle rule-remove';remove.title='Remove rules';remove.setAttribute('aria-label','Remove rules for '+rule.column);
-    if(typeof lucideNode==='function')remove.append(lucideNode('trash-2'));else remove.textContent='Remove';
+    if(typeof lucideNode==='function')remove.append(hxIcon('trash-2'));else remove.textContent='Remove';
     remove.addEventListener('click',()=>{ruleEditorDraft=ruleEditorDraft.filter(r=>r.column!==rule.column);renderRuleEditor();});
     row.append(title,desc,remove);target.append(row);
   }

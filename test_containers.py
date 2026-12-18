@@ -64,3 +64,24 @@ class ContainerTests(WorkflowAPITests):
         pills=key_pills(['id','part'],[['001','<A>']])
         self.assertIn('Each key lists id, part.',pills)
         self.assertIn('<span class="chip key"><span>001</span><span>&lt;A&gt;</span></span>',pills)
+
+    def test_history_lists_cells_compared_for_the_match_percent(self):
+        path=self.upload(b'id,a,b\n1,x,y\n2,x,y\n3,x,y\n',b'id,a,b\n1,x,y\n2,x,z\n3,x,y\n')
+        self.request(path+'/start',dict(keys=['id']));self.wait(path,lambda j:j['state']=='complete')
+        item=next(j for j in self.request('/api/jobs')['jobs'] if path.endswith(j['id']))
+        # 3 keys in both files × 2 compared columns, 1 of them mismatched.
+        self.assertEqual((item['changed_cells'],item['compared_cells']),(1,6))
+
+    def test_history_can_be_searched_and_filtered_by_status(self):
+        # Other tests share this server, so the checks compare the filtered lists with the whole one.
+        done=self.upload(b'id,a\n1,x\n',b'id,a\n1,y\n');self.request(done+'/start',dict(keys=['id']));self.wait(done,lambda j:j['state']=='complete')
+        waiting=self.upload(b'id,a\n1,x\n',b'id,a\n1,x\n')
+        every=self.request('/api/jobs');counts=every['counts']
+        self.assertEqual(counts['all'],every['total']);self.assertGreaterEqual(counts['active'],1)
+        complete=self.request('/api/jobs?state=complete')
+        self.assertEqual(complete['total'],counts['complete']);self.assertTrue(all(j['state']=='complete' for j in complete['jobs']))
+        self.assertNotIn(waiting.rsplit('/',1)[1],[j['id'] for j in complete['jobs']])
+        name=next(j for j in every['jobs'] if done.endswith(j['id']))['files']['left']['name']
+        found=self.request('/api/jobs?q='+name.upper())
+        self.assertIn(done.rsplit('/',1)[1],[j['id'] for j in found['jobs']])
+        self.assertEqual(self.request('/api/jobs?q=no-such-file-anywhere')['total'],0)

@@ -1453,9 +1453,21 @@ class Handler(BaseHTTPRequestHandler):
                     summary = item.get('summary', {})
                     records.append(dict(id=item['id'], created=item['created'], state=item['state'],
                         files=item['files'], busy=self.app.busy(item), can_manage=not self.server.shared or item.get('owner')==self.workspace, keys=item.get('keys', []), changed_cells=summary.get('changed_cells'),
-                        changed_rows=summary.get('changed_rows'), elapsed_seconds=summary.get('elapsed_seconds'), sizes=job_sizes(entry.parent)))
+                        changed_rows=summary.get('changed_rows'),
+                        # Cells compared = keys in both files × compared columns: the base of the match percentage.
+                        compared_cells=summary.get('matched_keys', 0)*len(summary['changed_cells_by_column']) if 'changed_cells_by_column' in summary else None, elapsed_seconds=summary.get('elapsed_seconds'), sizes=job_sizes(entry.parent)))
                 records.sort(key=lambda item: item['created'], reverse=True)
-                return self.json_response(dict(jobs=records[offset:offset+25], total=len(records), offset=offset, retention_days=self.app.retention_days,
+                # Optional filters: q matches either file name (or sheet); state is a group of states. The counts are for
+                # every visible job, so the status filters can show their totals whatever is selected.
+                groups = dict(complete={'complete'}, active={'uploading', 'ready', 'queued', 'running', 'preparing'}, failed={'error', 'cancelled'})
+                counts = dict(all=len(records), **{name: sum(r['state'] in states for r in records) for name, states in groups.items()})
+                wanted = query.get('state', [''])[0]
+                if wanted in groups:
+                    records = [r for r in records if r['state'] in groups[wanted]]
+                needle = query.get('q', [''])[0].strip().lower()
+                if needle:
+                    records = [r for r in records if any(needle in str(f.get(k) or '').lower() for f in r['files'].values() for k in ('name', 'sheet'))]
+                return self.json_response(dict(jobs=records[offset:offset+25], total=len(records), offset=offset, counts=counts, retention_days=self.app.retention_days,
                                                analysis_retention_days=self.app.analysis_retention_days))
             match = re.fullmatch(r'/api/jobs/([a-f0-9]{32})(?:/(.*))?', path)
             if not match:

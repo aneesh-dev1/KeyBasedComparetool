@@ -256,7 +256,7 @@ const pipelineWithCountdown=renderPipeline;renderPipeline=async function(){await
 
 // Match-rate bands in Results use exact column counts before rounding.
 renderResultChart=function(summary){const counts=Object.values(summary.changed_cells_by_column),matched=summary.matched_keys||0;const bands=[['100% match',0,'#007b99'],['99% to <100%',0,'#69cbd8'],['95% to <99%',0,'#e9ba37'],['Below 95%',0,'#ce6256']];if(matched)for(const count of counts){bands[count===0?0:count*100<=matched?1:count*20<=matched?2:3][1]++;}let offset=0;const total=matched?counts.length:0;const slices=bands.filter(b=>b[1]).map(([name,n,color])=>{const size=100*n/total;const path=`<circle cx="80" cy="80" r="62" pathLength="100" fill="none" stroke="${color}" stroke-width="20" stroke-dasharray="${size} ${100-size}" stroke-dashoffset="${-offset}" transform="rotate(-90 80 80)"><title>${name}: ${n}</title></circle>`;offset+=size;return path;});$('resultChartTitle').textContent='Column match distribution';$('resultKeyTotal').textContent=number(counts.length)+' compared value columns';$('resultDonut').innerHTML='<svg viewBox="0 0 160 160" role="img" aria-label="Column match distribution"><circle cx="80" cy="80" r="62" fill="none" stroke="#e5edf0" stroke-width="20"/>'+slices.join('')+`<text x="80" y="79" text-anchor="middle" class="result-chart-number">${matched?number(counts.length):'N/A'}</text><text x="80" y="98" text-anchor="middle" class="result-chart-caption">columns compared</text></svg>`;$('resultChartLegend').replaceChildren();for(const [label,n,color] of bands){const row=document.createElement('div'),swatch=document.createElement('span'),text=document.createElement('span'),value=document.createElement('strong');swatch.className='band-dot';swatch.style.background=color;text.textContent=label;value.textContent=matched?number(n):'—';row.append(swatch,text,value);$('resultChartLegend').append(row);}const note=document.createElement('p');note.textContent=matched?`${number(summary.changed_cells)} mismatched cells · ${number(summary.changed_rows)} keys with differences`:'No matched keys; column match rates are unavailable.';$('resultChartLegend').append(note);if(!reducedWorkspaceMotion())$('resultDonut').animate([{opacity:0,transform:'scale(.9)'},{opacity:1,transform:'scale(1)'}],{duration:550,easing:'cubic-bezier(.22,1,.36,1)'});};
-$('historyPanel').querySelector('.section-title p:last-child').textContent='Completed comparisons shared with your team, plus your active jobs.';
+$('historyPanel').querySelector('.section-title p:last-child').remove();
 // A guide can visit shared libraries without changing the current job's data.
 const positionTour=paintTour;paintTour=async function(){
  const index=tourIndex,id=tourSteps[index][0];let destination={navProjects:'projectsPanel',navHistory:'historyPanel',navContainers:'containersPanel',navProfiles:'profilesPanel',navDocs:'docsPanel'}[id];
@@ -2025,33 +2025,6 @@ loadDiagnostics=async function(){
  new MutationObserver(records=>{for(const record of records){const button=record.target.closest?.('button')||record.target.parentElement?.closest?.('button');if(button)iconize(button);for(const node of record.addedNodes)if(node.nodeType===1)scan(node);}}).observe(document.body,{childList:true,subtree:true,characterData:true});
  // Docs & FAQ sections open with a Lucide chevron instead of the browser's text triangle.
  for(const summary of $('docsPanel')?.querySelectorAll('details > summary')||[]){summary.classList.add('ds-disclosure');summary.append(lucideNode('chevron-down','ds-disclosure-icon'));}
-}
-
-// Job history: status as a coloured pill, Open and Delete side by side as icon buttons, dates on one line.
-{
- const historyBefore=loadHistory;
- const states={complete:'Complete',running:'Running',queued:'Queued',error:'Failed',cancelled:'Cancelled',ready:'Ready',uploading:'Uploading',preparing:'Preparing'};
- loadHistory=async function(){
-  await historyBefore();
-  const table=$('historyTable');if(!table)return;
-  table.classList.add('ds-history');
-  for(const row of table.tBodies[0]?.rows||[]){
-   const status=row.cells[2];
-   if(status&&!status.querySelector('.ds-state')){const state=status.textContent.trim();status.replaceChildren(Object.assign(document.createElement('span'),{className:`ds-state is-${state}`,textContent:states[state]||state}));}
-   const actions=row.cells[row.cells.length-1];
-   if(actions&&!actions.classList.contains('ds-history-actions')){
-    actions.classList.add('ds-history-actions');
-    for(const button of actions.querySelectorAll('button')){
-     const label=button.textContent.trim(),icon={Open:'external-link',Delete:'trash-2',Cancel:'circle-x'}[label];
-     if(!icon)continue;
-     button.classList.add('ds-row-button',`is-${label.toLowerCase()}`);
-     // Delete is icon-only (named for screen readers and on hover) so the row's actions fit beside each other.
-     if(label==='Delete'){button.replaceChildren(lucideNode(icon));button.setAttribute('aria-label','Delete job');button.title='Delete job';}
-     else button.replaceChildren(lucideNode(icon),Object.assign(document.createElement('span'),{textContent:label}));
-    }
-   }
-  }
- };
 }
 
 // Projects: a reconciliation project is one dataset compared again and again, each run needing sign-off. The page
@@ -4250,5 +4223,51 @@ loadDiagnostics=async function(){
    // The form is empty again after a save, so its "3 keys detected" goes too.
    if(!$('containerValues').value)$('containerValues').dispatchEvent(new Event('input',{bubbles:true}));return result;};
   decorate();
+ }
+}
+
+// Job history: the clean-up policy sits behind an info icon beside Refresh instead of a paragraph above the table.
+// #cleanupPolicy stays the source (loadHistory rewrites it); the tip copies its text whenever it changes.
+{
+ const policy=$('cleanupPolicy'),actions=$('historyPanel')?.querySelector('.ds-history-head-actions');
+ if(policy&&actions){
+  const holder=document.createElement('div');holder.className='ds-info-holder';actions.prepend(holder);
+  const text=document.createElement('p');
+  addInfo(holder,'cleanupPolicyTip','How long jobs are kept',[text]);
+  const copy=()=>{text.textContent=policy.textContent;holder.hidden=!policy.textContent.trim();};
+  policy.classList.add('visually-hidden');new MutationObserver(copy).observe(policy,{childList:true,characterData:true,subtree:true});copy();
+ }
+}
+
+// Job history: info, Refresh and New comparison sit on the page title's line, like the Projects tools. Leaving the
+// page puts them back in the history card, where #reset's other code expects it.
+{
+ const actions=$('historyPanel')?.querySelector('.ds-history-head-actions'),home=$('historyPanel')?.querySelector(':scope>.section-title');
+ const pageHeading=()=>document.querySelector('#mainWorkspace > .heading.ds');
+ if(actions&&home){
+  const place=name=>{
+   const heading=pageHeading(),here=name==='historyPanel'&&!!heading;
+   if(here&&actions.parentElement!==heading)heading.append(actions);else if(!here&&actions.parentElement!==home)home.append(actions);
+   heading?.classList.toggle('has-history-tools',here);$('historyPanel').classList.toggle('has-tools-above',here);
+  };
+  const before=window.panel;window.panel=function(name){const result=before.apply(this,arguments);place(name);return result;};
+  place(typeof currentView==='string'?currentView:'');
+ }
+}
+
+// Job history fills the window: the card runs from where it starts to the bottom of the page, the table scrolls
+// inside it when there are many rows, and Previous / Next stay at the card's foot.
+{
+ const panel=$('historyPanel'),main=$('mainWorkspace');
+ if(panel&&main){
+  let frame=0;
+  const fit=()=>{frame=0;if(panel.hidden)return;
+   const bottom=parseFloat(getComputedStyle(main).paddingBottom)||0,top=panel.getBoundingClientRect().top+scrollY;
+   panel.style.setProperty('--history-h',Math.max(360,Math.floor(innerHeight-top-bottom))+'px');};
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(fit);};
+  addEventListener('resize',schedule);
+  new ResizeObserver(schedule).observe(main);
+  new MutationObserver(schedule).observe(panel,{attributes:true,attributeFilter:['hidden']});
+  schedule();
  }
 }
