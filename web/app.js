@@ -351,7 +351,7 @@ function renderSummary() {
     const title=document.createElement('small');title.textContent=label;
     const count=document.createElement('strong');count.textContent=number(value);card.append(title,count);$('metrics').append(card);
   }
-  $('changedColumnCount').textContent=`${changes.length} columns`;$('columnSummary').replaceChildren();
+  $('changedColumnCount').textContent=`${changes.length} ${changes.length===1?'column':'columns'}`;$('columnSummary').replaceChildren();
   for(const [name,count] of changes) {
     const row=document.createElement('button');row.type='button';row.className='column-row';row.setAttribute('aria-label',`Analyze ${name}, ${number(count)} mismatches`);row.addEventListener('click',()=>showAnalysisDrawer(name).catch(showError));
     const label=document.createElement('span');label.textContent=name;
@@ -700,10 +700,10 @@ const HISTORY_STATES={running:'Running',queued:'Queued',preparing:'Preparing',up
 function historyMatch(item){
   const cell=document.createElement('td');cell.className='hx-match';
   if(item.state==='complete'&&item.changed_cells!=null&&item.compared_cells){
-    const value=100*(1-item.changed_cells/item.compared_cells),text=value.toFixed(4);
+    const value=100*(1-item.changed_cells/item.compared_cells),text=value.toFixed(2);
     const rate=document.createElement('span');rate.className='hx-rate '+(item.changed_cells===0?'is-clean':value>=99?'is-near':value>=95?'is-warn':'is-low');
-    // A run with any mismatch never reads as 100%.
-    rate.textContent=(item.changed_cells&&text==='100.0000'?'>99.9999':text)+'%';
+    // Two decimals here; the exact count is in the tooltip. A run with any mismatch never reads as 100%.
+    rate.textContent=(item.changed_cells&&text==='100.00'?'>99.99':text)+'%';
     rate.title=`${number(item.compared_cells-item.changed_cells)} of ${number(item.compared_cells)} compared cells match`;
     cell.append(rate);
   }else if(item.state==='complete'){cell.textContent='—';}
@@ -722,15 +722,6 @@ function historyFiles(item){
   if(meta.childElementCount)cell.append(meta);
   return cell;
 }
-function historyStorage(item){
-  const sizes=item.sizes||{},total=Object.values(sizes).reduce((sum,value)=>sum+value,0),storage=document.createElement('td');storage.className='hx-storage';
-  storage.append(Object.assign(document.createElement('span'),{textContent:bytes(total)}));
-  storage.title=`Uploads ${bytes(sizes.uploads||0)}, reports ${bytes(sizes.reports||0)}, analysis ${bytes(sizes.analysis||0)} (rebuilds when needed), temporary ${bytes(sizes.temporary||0)}`;
-  // Analysis data can be freed; it rebuilds when the mismatch drawer opens.
-  if(sizes.analysis&&item.can_manage!==false&&!item.busy){const free=document.createElement('button');free.className='hx-free';free.type='button';free.textContent=`Free ${bytes(sizes.analysis)}`;free.title='Delete this job’s mismatch-analysis data. It rebuilds automatically when you open the mismatch drawer.';
-    free.addEventListener('click',async()=>{free.disabled=true;try{const result=await api(`/api/jobs/${item.id}/analysis`,undefined,'DELETE');if(typeof notify==='function')notify('success','Analysis space freed',`${bytes(result.freed)} reclaimed. It rebuilds when you open the mismatch drawer.`);await loadHistory();}catch(error){showError(error);free.disabled=false;}});storage.append(free);}
-  return storage;
-}
 function historyActions(item){
   const cell=document.createElement('td');cell.className='hx-actions';
   const open=document.createElement('button');open.type='button';open.className='hx-open';open.append(hxIcon('external-link'),Object.assign(document.createElement('span'),{textContent:'Open'}));
@@ -743,7 +734,7 @@ function historyActions(item){
 function renderHistory(result){
   const table=$('historyTable');table.replaceChildren();table.className='hx-table';
   const head=document.createElement('thead'),header=document.createElement('tr');
-  for(const [label,className] of [['When','hx-time'],['Files','hx-files'],['Match','hx-match'],['Storage','hx-storage'],['','hx-actions']]){const th=document.createElement('th');th.scope='col';th.className=className;th.textContent=label;if(!label)th.append(Object.assign(document.createElement('span'),{className:'visually-hidden',textContent:'Actions'}));header.append(th);}
+  for(const [label,className] of [['When','hx-time'],['Files','hx-files'],['Match','hx-match'],['','hx-actions']]){const th=document.createElement('th');th.scope='col';th.className=className;th.textContent=label;if(!label)th.append(Object.assign(document.createElement('span'),{className:'visually-hidden',textContent:'Actions'}));header.append(th);}
   head.append(header);table.append(head);
   const days=new Map();for(const item of result.jobs){const key=historyDay(item.created);if(!days.has(key))days.set(key,[]);days.get(key).push(item);}
   for(const [key,items] of days){
@@ -755,7 +746,7 @@ function renderHistory(result){
       if(index===0){const day=document.createElement('strong');day.className='hx-date';day.textContent=historyDayLabel(key);time.append(day);}
       time.append(Object.assign(document.createElement('span'),{className:'hx-clock',textContent:new Date(item.created*1000).toLocaleTimeString(undefined,{...HISTORY_TZ,hour:'2-digit',minute:'2-digit'})}));
       time.title=new Date(item.created*1000).toLocaleString(undefined,{...HISTORY_TZ,dateStyle:'medium',timeStyle:'medium'})+' IST';
-      row.append(time,historyFiles(item),historyMatch(item),historyStorage(item),historyActions(item));body.append(row);
+      row.append(time,historyFiles(item),historyMatch(item),historyActions(item));body.append(row);
     });
     table.append(body);
   }
@@ -1478,7 +1469,7 @@ function initReviewWorkspace(){
   $('analysisDrawer').append($('analysisPanel'));
   $('openAnalysis').hidden=true;
   $('results').querySelector('.csv-links').hidden=true;
-  $('results').querySelector('.column-panel .section-title p').textContent='Select a column to analyze its mismatches.';
+  $('results').querySelector('.column-panel .section-title p')?.remove();
   $('recompareFab').innerHTML='<span class="fab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15.3-6.4L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.3 6.4L21 16"/><path d="M16 16h5v5"/></svg></span><span class="fab-caption"><strong>Recompare</strong><small>Apply updated rules</small></span>';$('recompareFab').setAttribute('aria-label','Recompare · apply updated rules');
   for(const event of ['pointerenter','focus'])$('recompareFab').addEventListener(event,()=>{clearTimeout(fabIdleTimer);$('recompareFab').classList.remove('fab-compact');});
   for(const event of ['pointerleave','blur'])$('recompareFab').addEventListener(event,scheduleFabCollapse);

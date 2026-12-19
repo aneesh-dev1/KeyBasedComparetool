@@ -1065,16 +1065,27 @@ function renderVerdict(){
  row.append(toggle);
  const menu=document.createElement('div');menu.id='projectsSideMenu';menu.className='ds-side-submenu';menu.setAttribute('role','menu');menu.setAttribute('aria-label','Projects');menu.hidden=true;row.after(menu);
  const inner=document.createElement('div');inner.className='ds-menu-inner';menu.append(inner);
+ // Foot of the dropdown: start a project, or open the full list.
+ function footer(){
+  const foot=document.createElement('div');foot.className='sb-menu-foot';
+  const create=document.createElement('button');create.type='button';create.className='sb-foot-new';create.append(lucideNode('plus'),document.createTextNode('New project'));
+  create.addEventListener('click',async()=>{close();try{await goView('projectsPanel');createProjectDrawer();}catch(error){showError(error);}});
+  const all=document.createElement('button');all.type='button';all.className='sb-foot-all';all.textContent='All projects';
+  all.addEventListener('click',()=>{close();$('navProjects').click();});
+  foot.append(create,all);return foot;
+ }
  async function fill(){
   inner.replaceChildren(Object.assign(document.createElement('p'),{className:'ds-side-empty',textContent:'Loading projects…'}));
   let projects=[];try{projects=(await api('/api/projects')).projects||[];}catch(error){inner.replaceChildren(Object.assign(document.createElement('p'),{className:'ds-side-empty',textContent:'Projects could not be loaded.'}));return;}
-  if(!projects.length){inner.replaceChildren(Object.assign(document.createElement('p'),{className:'ds-side-empty',textContent:'No projects yet'}));return;}
+  if(!projects.length){inner.replaceChildren(Object.assign(document.createElement('p'),{className:'ds-side-empty',textContent:'No projects yet'}),footer());return;}
   // Subprojects sit under their parent, never as projects of their own. A parent shows how many are signed off.
   const byId=new Map(projects.map(project=>[project.id,project]));
   const entry=(project,child)=>{
    const item=document.createElement('button');item.type='button';item.setAttribute('role','menuitem');item.className='ds-side-subitem'+(child?' is-child':'');
    const subs=project.subprojects||[],done=subs.filter(sub=>sub.status==='signed_off').length;
    const name=Object.assign(document.createElement('span'),{textContent:project.name}),count=Object.assign(document.createElement('small'),{textContent:subs.length?`${done}/${subs.length}`:String(project.comparisons??0)});
+   // Every project shows its status dot (subprojects get theirs where they are listed).
+   if(!child)item.append(Object.assign(document.createElement('i'),{className:'ds-side-dot is-'+project.status,title:project.status_label||''}));
    item.title=subs.length?`${project.name} · ${done} of ${subs.length} subprojects signed off`:`${project.name} · ${project.comparisons??0} comparisons`;
    item.append(name,count);
    item.onclick=async()=>{close();try{await goView('projectsPanel');await selectProject(project.id);}catch(error){showError(error);}};
@@ -1099,7 +1110,7 @@ function renderVerdict(){
    caret.addEventListener('click',event=>{event.stopPropagation();set(!group.classList.contains('is-open'));});
    head.append(entry(project,false),caret);group.append(head,list);items.push(group);
   }
-  inner.replaceChildren(...items);
+  inner.replaceChildren(...items,footer());
  }
  let closeTimer=null;
  function close(){
@@ -4270,4 +4281,171 @@ loadDiagnostics=async function(){
   new MutationObserver(schedule).observe(panel,{attributes:true,attributeFilter:['hidden']});
   schedule();
  }
+}
+
+// Sidebar: under Compare files, a card for the open comparison: its two files, the stage it has reached with its
+// result, and a four-part bar for the stages (finished, current, still to come). The bar's parts and the collapsed
+// flyout's list mirror the comparison's own step buttons, so clicking one does the same thing. The Compare files
+// dropdown lists the most recent comparisons with their match %, and Job history shows how many runs there are.
+{
+ const navNew=$('navNew'),menu=$('comparisonMenu');
+ const box=document.createElement('div');box.className='sb-compare';navNew.before(box);
+ const steps=[['navFiles','Files and headers'],['navScope','Keys and scope'],['navPipeline','Pipeline and logs'],['navResults','Analysis']];
+ // The card: a button that opens the comparison where it is, then the bar.
+ const card=document.createElement('div');card.className='sb-card';card.hidden=true;
+ const main=document.createElement('button');main.type='button';main.className='sb-card-main';
+ const fileRow=n=>{const row=document.createElement('span');row.className='sb-file';row.append(Object.assign(document.createElement('span'),{className:'sb-file-no',textContent:String(n)}),Object.assign(document.createElement('span'),{className:'sb-file-name'}));return row;};
+ const leftRow=fileRow(1),rightRow=fileRow(2);
+ const status=document.createElement('span');status.className='sb-status';
+ const stageName=Object.assign(document.createElement('span'),{className:'sb-status-stage'}),stageNote=Object.assign(document.createElement('span'),{className:'sb-status-note'});
+ status.append(stageName,stageNote);main.append(leftRow,rightRow,status);
+ const bar=document.createElement('div');bar.className='sb-bar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Stages of this comparison');
+ const parts=steps.map(([id,name])=>{
+  const part=document.createElement('button');part.type='button';part.className='sb-part';part.title=name;
+  part.addEventListener('click',()=>{const step=$(id);if(step&&!step.disabled)step.click();});
+  bar.append(part);return part;
+ });
+ card.append(main,bar);
+ // Collapsed sidebar: four dots under the icon; the flyout lists the stages instead.
+ const dots=document.createElement('button');dots.type='button';dots.className='sb-dots';dots.hidden=true;dots.setAttribute('aria-label','Show this comparison’s stages');
+ const menuStages=document.createElement('ol');menuStages.className='sb-stages sb-menu-stages';menuStages.setAttribute('aria-label','Stages of this comparison');
+ // The dots sit in a wrapper whose height folds away once they have merged back into the icon.
+ const dotsWrap=document.createElement('div');dotsWrap.className='sb-dots-wrap';dotsWrap.append(dots);
+ box.append(navNew,menu,card,dotsWrap);
+ dots.addEventListener('click',()=>navNew.click());
+ const rows=steps.map(([id,name],index)=>{
+  const item=document.createElement('li');item.className='sb-stage';
+  const button=document.createElement('button');button.type='button';
+  const mark=document.createElement('span');mark.className='sb-mark';mark.append(Object.assign(document.createElement('span'),{className:'sb-num',textContent:String(index+1)}),lucideNode('check','sb-tick'));
+  const note=document.createElement('span');note.className='sb-note';
+  button.append(mark,Object.assign(document.createElement('span'),{className:'sb-name',textContent:name}),note);
+  button.addEventListener('click',()=>{const step=$(id);if(!step||step.disabled)return;closeComparisonMenu();step.click();});
+  item.append(button);menuStages.append(item);
+  return {item,button,note,step:id};
+ });
+ const dotMarks=steps.map((_,index)=>{const dot=dots.appendChild(document.createElement('span'));dot.style.setProperty('--i',index);return dot;});
+ const stem=name=>String(name||'').replace(/\.[^.]+$/,'');
+ const matchPercent=summary=>{
+  if(!summary||summary.changed_cells==null||!summary.changed_cells_by_column)return null;
+  const compared=(summary.matched_keys||0)*Object.keys(summary.changed_cells_by_column).length;if(!compared)return null;
+  const text=(100*(1-summary.changed_cells/compared)).toFixed(2);return (summary.changed_cells&&text==='100.00'?'>99.99':text)+'%';
+ };
+ // The stage the comparison has reached: files until the headers are confirmed, then keys, the run, and the analysis.
+ const reached=item=>item.state==='complete'?3:['queued','running','error','cancelled'].includes(item.state)?2:item.state==='ready'&&item.headers_reviewed!==false?1:0;
+ let current=0;
+ main.addEventListener('click',()=>{const step=$(steps[current][0]);if(step&&!step.disabled)step.click();else openJob(job.id).catch(showError);});
+ function sync(){
+  const open=!!job&&!!job.files;
+  box.classList.toggle('has-job',open);card.hidden=!open;dots.hidden=!open;menuStages.hidden=!open;
+  if(!open)return;
+  current=reached(job);const failed=['error','cancelled'].includes(job.state);
+  leftRow.lastChild.textContent=job.files.left.name;rightRow.lastChild.textContent=job.files.right.name;
+  const note=job.state==='running'?(Number.isFinite(job.progress?.percent)?`${job.progress.percent}%`:'Running'):job.state==='queued'?'Queued':failed?(job.state==='error'?'Failed':'Cancelled'):job.state==='complete'?(matchPercent(job.summary)?`${matchPercent(job.summary)} match`:''):'';
+  stageName.textContent=steps[current][1];stageNote.textContent=note;card.classList.toggle('is-failed',failed);
+  main.setAttribute('aria-label',`Open ${job.files.left.name} and ${job.files.right.name}: ${steps[current][1]}${note?', '+note:''}`);
+  parts.forEach((part,index)=>{
+   const step=$(steps[index][0]),state=index<current?'is-done':index===current?'is-current':'is-next';
+   part.className='sb-part '+state+(failed&&index===current?' is-failed':'');part.disabled=!step||step.disabled;
+   // While it runs, the current part fills with its progress.
+   part.style.setProperty('--p',index===current&&job.state==='running'&&Number.isFinite(job.progress?.percent)?job.progress.percent:100);
+   part.setAttribute('aria-label',`${steps[index][1]}: ${index<current?'done':index===current?'current':'not started'}`);
+  });
+  rows.forEach((row,index)=>{
+   const step=$(row.step),here=!!step?.classList.contains('active')&&!$('comparisonFlow').hidden;
+   row.item.className='sb-stage '+(index<current?'is-done':index===current?'is-current':'is-next')+(failed&&index===current?' is-failed':'')+(here?' is-here':'');
+   row.button.disabled=!step||step.disabled;row.note.textContent=index===current?note.replace(/ match$/,''):'';
+   if(here)row.button.setAttribute('aria-current','step');else row.button.removeAttribute('aria-current');
+  });
+  dotMarks.forEach((dot,index)=>{dot.className=index<current?'is-done':index===current?'is-current'+(failed?' is-failed':''):'is-next';});
+  // A comparison opening, or reaching another stage, shows the dots again in the collapsed sidebar.
+  const key=`${job.id}:${current}:${job.state}`;if(key!==shownKey){shownKey=key;reveal();}
+ }
+ // Collapsed sidebar: the dots show for a few seconds, then rise back into the Compare files icon, which gives a
+ // small pulse as they land. They show again on collapsing, and when the comparison opens or changes stage.
+ let shownKey='',hideTimer=0,pulseTimer=0;
+ function merge(){
+  clearTimeout(hideTimer);if(!dotsWrap.classList.contains('is-shown'))return;
+  dotsWrap.classList.remove('is-shown');clearTimeout(pulseTimer);
+  // The pulse lands with the last dot: three 60 ms staggers plus most of its 0.5 s rise.
+  pulseTimer=setTimeout(()=>{navNew.classList.add('sb-absorb');pulseTimer=setTimeout(()=>navNew.classList.remove('sb-absorb'),450);},560);
+ }
+ let waitingForSplash=false;
+ function reveal(){
+  // While the loading splash still covers the page, wait for it to lift so the dots are seen.
+  const splash=$('appPreloader');
+  if(splash&&!splash.classList.contains('ready')){
+   if(!waitingForSplash){waitingForSplash=true;new MutationObserver((_,observer)=>{if(!splash.classList.contains('ready'))return;observer.disconnect();waitingForSplash=false;setTimeout(reveal,300);}).observe(splash,{attributes:true,attributeFilter:['class']});}
+   return;
+  }
+  if(!document.body.classList.contains('sidebar-collapsed')||dots.hidden)return;
+  clearTimeout(hideTimer);navNew.classList.remove('sb-absorb');dotsWrap.classList.add('is-shown');hideTimer=setTimeout(merge,3200);
+ }
+ let wasCollapsed=document.body.classList.contains('sidebar-collapsed'),wasHoverOpen=false;
+ new MutationObserver(()=>{
+  const collapsed=document.body.classList.contains('sidebar-collapsed');
+  // Closing a sidebar that only opened on hover is not a fresh collapse, so the dots stay merged then.
+  if(collapsed&&!wasCollapsed&&!wasHoverOpen)reveal();
+  if(!collapsed){clearTimeout(hideTimer);dotsWrap.classList.remove('is-shown');}
+  wasCollapsed=collapsed;wasHoverOpen=document.body.classList.contains('sidebar-hover-open');
+ }).observe(document.body,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(sync).observe($('comparisonFlow'),{subtree:true,attributes:true,attributeFilter:['class','disabled','hidden']});
+ new MutationObserver(sync).observe($('phase'),{childList:true,characterData:true,subtree:true});
+ const refreshBefore=refresh;refresh=async function(){const result=await refreshBefore.apply(this,arguments);sync();return result;};
+ sync();
+
+ // Dropdown: New comparison, then the three latest other comparisons. "Continue last comparison" stays (hidden) for
+ // its keyboard shortcut; the recent list replaces it on screen.
+ $('menuContinueComparison').hidden=true;
+ const inner=menu.querySelector('.ds-menu-inner');
+ const recent=document.createElement('div');recent.className='sb-recent';recent.hidden=true;
+ inner.append(recent,menuStages);
+ const count=document.createElement('span');count.className='sb-count';count.hidden=true;$('navHistory').append(count);
+ const setCount=total=>{count.hidden=!total;count.textContent=total?number(total):'';};
+ const STATES={running:'Running',queued:'Queued',preparing:'Preparing',uploading:'Uploading',ready:'Not started',error:'Failed',cancelled:'Cancelled'};
+ async function loadRecent(){
+  let list;try{list=await api('/api/jobs?offset=0');}catch{return;}
+  setCount(list.counts?.all??list.total);
+  const items=list.jobs.filter(item=>item.id!==job?.id).slice(0,3);
+  recent.hidden=!items.length;if(!items.length)return;
+  const head=Object.assign(document.createElement('p'),{className:'sb-recent-head',textContent:'Recent'});
+  recent.replaceChildren(head,...items.map(item=>{
+   const button=document.createElement('button');button.type='button';button.setAttribute('role','menuitem');button.className='sb-recent-item';
+   const name=Object.assign(document.createElement('span'),{className:'sb-recent-name',textContent:`${stem(item.files.left.name)} ⇄ ${stem(item.files.right.name)}`});
+   const compared=item.compared_cells,cells=item.changed_cells;
+   const pill=Object.assign(document.createElement('small'),{textContent:item.state==='complete'&&cells!=null&&compared?((cells&&(100*(1-cells/compared)).toFixed(2)==='100.00')?'>99.99':(100*(1-cells/compared)).toFixed(2))+'%':STATES[item.state]||'—'});
+   button.title=`${item.files.left.name} and ${item.files.right.name}`;button.append(name,pill);
+   button.addEventListener('click',()=>{closeComparisonMenu();openJob(item.id).catch(showError);});
+   return button;
+  }));
+ }
+ new MutationObserver(()=>{if(!menu.hidden&&!menu.classList.contains('is-closing'))loadRecent();}).observe(menu,{attributes:true,attributeFilter:['hidden']});
+ loadRecent();
+ const historyBefore=loadHistory;loadHistory=async function(){const result=await historyBefore.apply(this,arguments);if(lastHistory?.counts)setCount(lastHistory.counts.all);return result;};
+ // Arrow keys move through every item in the dropdown, the recent comparisons and stages included.
+ menu.addEventListener('keydown',event=>{
+  if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+  const options=[...menu.querySelectorAll('button')].filter(button=>!button.disabled&&button.offsetParent);if(!options.length)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  const index=options.indexOf(document.activeElement),last=options.length-1;
+  options[event.key==='Home'?0:event.key==='End'?last:event.key==='ArrowDown'?(index+1)%options.length:(index<=0?last:index-1)].focus();
+ },{capture:true});
+}
+
+// Collapse and expand: the page takes its new margin once, then slides there with a transform (no per-frame layout
+// of the workspace), in step with the sidebar's own width change.
+{
+ const main=$('mainWorkspace');let margin=parseFloat(getComputedStyle(main).marginLeft)||0,slide=null;
+ new MutationObserver(()=>{
+  const next=parseFloat(getComputedStyle(main).marginLeft)||0,delta=margin-next;margin=next;
+  if(!delta||calmMotion())return;
+  slide?.cancel();document.documentElement.classList.add('sb-sliding');
+  slide=main.animate([{transform:`translateX(${delta}px)`},{transform:'translateX(0)'}],{duration:320,easing:'cubic-bezier(.22,1,.36,1)'});
+  slide.onfinish=slide.oncancel=()=>{document.documentElement.classList.remove('sb-sliding');};
+ }).observe(document.body,{attributes:true,attributeFilter:['class']});
+}
+
+// Sidebar icons: Lucide, matching the sidebar design (two-way arrows for comparing, folders for projects, key-off for
+// the ignore lists, a template for profiles, an open book for docs).
+for(const [id,name] of Object.entries({navNew:'arrow-left-right',navProjects:'folders',navHistory:'history',navContainers:'key-off',navProfiles:'layout-template',navDocs:'book-open'})){
+ const icon=$(id)?.querySelector('.side-icon');if(icon)icon.replaceChildren(lucideNode(name));
 }

@@ -2815,16 +2815,13 @@ html.calm-motion body dialog::backdrop{backdrop-filter:none!important}
 #historyPanel .hx-rate.is-low::before{background:#ce6256}
 #historyPanel .hx-rate.is-low{color:#a8473c}
 
-#historyPanel .hx-table .hx-storage{width:190px;white-space:nowrap;color:var(--hx-muted);font-variant-numeric:tabular-nums}
-#historyPanel .hx-free{height:24px;min-height:0;margin:0 0 0 8px;padding:0 8px;border:1px solid #d5e0e6;border-radius:6px;background:#fff;color:#007b99;font:500 11.5px/1 var(--font-sans);box-shadow:none;cursor:pointer}
-#historyPanel .hx-free:hover{border-color:#007b99}
 #historyPanel .hx-table .hx-actions{width:1%;white-space:nowrap;text-align:right}
 #historyPanel .hx-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-height:0;margin:0 0 0 6px;padding:0 12px;border:1px solid #d5e0e6;border-radius:8px;background:#fff;color:var(--hx-ink);font:550 12.5px/1 var(--font-sans);box-shadow:none;cursor:pointer;vertical-align:middle}
 #historyPanel .hx-actions button svg{width:14px;height:14px}
 #historyPanel .hx-actions .hx-open:hover{border-color:#007b99;color:#007b99}
 #historyPanel .hx-actions .hx-delete{width:32px;padding:0;color:var(--hx-faint)}
 #historyPanel .hx-actions .hx-delete:hover{border-color:color-mix(in srgb,#ce6256 45%,#fff);color:#ce6256}
-#historyPanel .hx-actions button:focus-visible,#historyPanel .hx-free:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+#historyPanel .hx-actions button:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
 #historyPanel .hx-actions button:disabled{opacity:.45;cursor:not-allowed}
 
 #historyPanel .hx-empty{display:grid;justify-items:center;gap:12px;padding:56px 16px;text-align:center;color:var(--hx-muted)}
@@ -2835,7 +2832,6 @@ html.calm-motion body dialog::backdrop{backdrop-filter:none!important}
 
 /* Narrow windows: storage folds away (its total is on Open's job page), files wrap. */
 @media (max-width:900px){
- #historyPanel .hx-table .hx-storage{display:none}
  #historyPanel .hx-file{max-width:none;white-space:normal;overflow-wrap:anywhere}
  #historyPanel .hx-pair{flex-wrap:wrap}
  #historyPanel .hx-search{flex:1 1 100%}
@@ -2843,3 +2839,161 @@ html.calm-motion body dialog::backdrop{backdrop-filter:none!important}
 
 /* Open sidebar: the collapse control spans the logo, so it shows no hover highlight (keyboard focus still shows). */
 body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar .sidebar-toggle:hover{background:transparent;border-color:transparent;color:inherit;box-shadow:none}
+
+/* ── Sidebar: stage track, white dropdowns and smooth motion ─────────────────────────────────────────────────────────
+   Navy, white text, #8fb3c4 and the yellow "you are here" stay as they were. Links are one line each (the
+   descriptions and the section labels are gone from view); dropdowns are white cards. Motion uses transforms and
+   opacity, and the height of a dropdown is the only thing that lays out per frame, inside the sidebar alone. */
+body.enterprise-ui #workspaceSidebar .workspace-label{position:absolute!important;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+body.enterprise-ui #workspaceSidebar .side-description{display:none}
+body.enterprise-ui #workspaceSidebar .side-link,body.enterprise-ui.sidebar-collapsed #workspaceSidebar .side-link{height:40px!important;min-height:40px!important}
+body.enterprise-ui #workspaceSidebar nav{gap:14px!important}
+body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar .sidebar-group+.sidebar-group{padding-top:14px;border-top:1px solid rgb(255 255 255/.08)}
+body.enterprise-ui #workspaceSidebar .sidebar-group{gap:2px!important}
+body.enterprise-ui #workspaceSidebar .sb-count{margin-left:auto;padding-left:8px;font-size:11.5px;color:#8fb3c4;font-variant-numeric:tabular-nums}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-count{display:none}
+
+/* Current comparison card, under the Compare files link: files 1 and 2, the stage reached with its result, and a
+   four-part bar (finished parts light, the current one yellow and filling while it runs, later parts dim). */
+body.enterprise-ui #workspaceSidebar .sb-compare{display:flex;flex-direction:column}
+body.enterprise-ui #workspaceSidebar .sb-card{margin:4px 6px 6px;padding:4px 4px 10px;border:1px solid rgb(255 255 255/.07);border-radius:10px;background:rgb(255 255 255/.05)}
+body.enterprise-ui #workspaceSidebar .sb-card[hidden],body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-card{display:none}
+body.enterprise-ui #workspaceSidebar .sb-card-main{display:grid;gap:4px;width:100%;margin:0;padding:8px 8px 6px;border:0;border-radius:7px;background:transparent;box-shadow:none;color:#fff;font:400 12.5px/1.35 Inter,"Segoe UI",Arial,sans-serif;text-align:left;cursor:pointer;transition:background-color .15s ease}
+body.enterprise-ui #workspaceSidebar .sb-card-main:hover{background:rgb(255 255 255/.05)}
+body.enterprise-ui #workspaceSidebar .sb-card-main:focus-visible{outline:2px solid #00a6ca;outline-offset:-2px}
+body.enterprise-ui #workspaceSidebar .sb-file{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:center;gap:8px}
+body.enterprise-ui #workspaceSidebar .sb-file-no{display:grid;place-items:center;width:16px;height:16px;border-radius:4px;background:rgb(255 255 255/.1);color:#b9d0dc;font-size:10px;font-weight:600;font-variant-numeric:tabular-nums}
+body.enterprise-ui #workspaceSidebar .sb-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.enterprise-ui #workspaceSidebar .sb-status{display:flex;align-items:baseline;gap:8px;margin-top:8px;font-size:12px}
+body.enterprise-ui #workspaceSidebar .sb-status-stage{color:#b9d0dc}
+body.enterprise-ui #workspaceSidebar .sb-status-note{margin-left:auto;color:#f6dc45;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+body.enterprise-ui #workspaceSidebar .sb-card.is-failed .sb-status-note{color:#f0a59c}
+body.enterprise-ui #workspaceSidebar .sb-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0 8px}
+body.enterprise-ui #workspaceSidebar .sb-part{display:block;height:14px;min-height:0;margin:0;padding:5px 0;border:0;border-radius:3px;background:transparent;box-shadow:none;cursor:pointer}
+body.enterprise-ui #workspaceSidebar .sb-part::before{content:"";display:block;height:4px;border-radius:2px;background:rgb(255 255 255/.14);transition:background-color .2s ease,transform .2s cubic-bezier(.22,1,.36,1)}
+body.enterprise-ui #workspaceSidebar .sb-part.is-done::before{background:#d6e5ec}
+body.enterprise-ui #workspaceSidebar .sb-part.is-current::before{background:linear-gradient(90deg,#f6dc45 calc(var(--p,100)*1%),rgb(246 220 69/.3) 0)}
+body.enterprise-ui #workspaceSidebar .sb-part.is-failed::before{background:#f0a59c}
+body.enterprise-ui #workspaceSidebar .sb-part:hover:not(:disabled)::before{transform:scaleY(1.5)}
+body.enterprise-ui #workspaceSidebar .sb-part:disabled{cursor:default;opacity:1}
+body.enterprise-ui #workspaceSidebar .sb-part:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+
+/* Stages: a numbered track on a thin line. Done shows a tick, the current stage is yellow, later ones are outlined. */
+#workspaceSidebar .sb-stages,#comparisonMenu .sb-stages{position:relative;display:grid;gap:0;margin:0;padding:2px 6px 0;list-style:none}
+#workspaceSidebar .sb-stages[hidden],#comparisonMenu .sb-stages[hidden],body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-stages:not(.sb-menu-stages),body.enterprise-ui:not(.sidebar-collapsed) #comparisonMenu .sb-menu-stages{display:none}
+#workspaceSidebar .sb-stages::before{content:"";position:absolute;left:23px;top:19px;bottom:17px;width:1px;background:rgb(143 179 196/.35)}
+#workspaceSidebar #comparisonMenu .sb-stage button,#workspaceSidebar .sb-stage button{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;height:34px;min-height:0;margin:0;padding:0 8px 0 6px;border:0;border-radius:7px;background:transparent;box-shadow:none;color:#8fb3c4;font:400 12.5px/1.2 Inter,"Segoe UI",Arial,sans-serif;text-align:left;cursor:pointer;transition:background-color .15s ease,color .15s ease}
+#workspaceSidebar .sb-stage button:disabled{cursor:default;opacity:1}
+#workspaceSidebar .sb-stage button:hover:not(:disabled){background:rgb(255 255 255/.06);color:#fff}
+#workspaceSidebar .sb-stage button:focus-visible{outline:2px solid #00a6ca;outline-offset:-2px}
+#workspaceSidebar .sb-mark{position:relative;z-index:1;display:grid;place-items:center;width:22px;height:22px;box-sizing:border-box;border:1px solid rgb(143 179 196/.6);border-radius:50%;background:#0a3348;color:#8fb3c4;font-size:11px;font-variant-numeric:tabular-nums;transition:background-color .2s ease,border-color .2s ease,color .2s ease}
+#workspaceSidebar .sb-mark>*{grid-area:1/1}
+#workspaceSidebar .sb-num{transition:opacity .2s ease}
+#workspaceSidebar .sb-tick{width:12px;height:12px;opacity:0;transform:scale(.6);transition:opacity .2s ease,transform .25s cubic-bezier(.22,1,.36,1)}
+#workspaceSidebar .sb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#workspaceSidebar .sb-note{font-size:11.5px;font-variant-numeric:tabular-nums}
+#workspaceSidebar .sb-stage.is-done button{color:#d6e5ec}
+#workspaceSidebar .sb-stage.is-done .sb-mark{border-color:#1d4a60;background:#1d4a60;color:#fff}
+#workspaceSidebar .sb-stage.is-done .sb-num{opacity:0}
+#workspaceSidebar .sb-stage.is-done .sb-tick{opacity:1;transform:none}
+#workspaceSidebar .sb-stage.is-current button{color:#fff;font-weight:600}
+#workspaceSidebar .sb-stage.is-current .sb-mark{border:1.5px solid #f6dc45;color:#f6dc45}
+#workspaceSidebar .sb-stage.is-current .sb-note{color:#f6dc45;font-weight:500}
+#workspaceSidebar .sb-stage.is-failed .sb-mark{border-color:#f0a59c;color:#f0a59c}
+#workspaceSidebar .sb-stage.is-failed .sb-note{color:#f0a59c}
+#workspaceSidebar .sb-stage.is-here button{background:rgb(255 255 255/.06)}
+
+/* Collapsed: four dots on a short line under the Compare files icon; clicking opens the stages in the flyout. */
+body.enterprise-ui #workspaceSidebar .sb-dots{display:none}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots:not([hidden]){position:relative;display:grid;justify-items:center;gap:8px;width:100%;margin:2px 0 4px;padding:4px 0;border:0;border-radius:7px;background:transparent;cursor:pointer}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots::before{content:"";position:absolute;left:50%;top:8px;bottom:8px;width:1px;background:rgb(143 179 196/.35)}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots:hover{background:rgb(255 255 255/.06)}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots:focus-visible{outline:2px solid #00a6ca;outline-offset:-2px}
+#workspaceSidebar .sb-dots>span{position:relative;width:8px;height:8px;box-sizing:border-box;border-radius:50%;transition:background-color .2s ease,border-color .2s ease}
+#workspaceSidebar .sb-dots>.is-done{background:#d6e5ec}
+#workspaceSidebar .sb-dots>.is-current{width:10px;height:10px;border:2px solid #f6dc45;background:#002b40}
+#workspaceSidebar .sb-dots>.is-current.is-failed{border-color:#f0a59c}
+#workspaceSidebar .sb-dots>.is-next{border:1px solid #8fb3c4;background:#002b40}
+
+/* White dropdowns: Compare files and Projects open as white rectangles across the sidebar's full width, square cornered. */
+body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar #comparisonMenu{--sb-pull:0px;width:100%;margin:2px 0 8px;padding:6px;border:0;border-radius:0;background:#fff;box-shadow:0 6px 18px rgb(0 18 28/.28)}
+body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar .ds-side-submenu{--sb-pull:-2px;width:100%;margin:2px 0 8px;padding:6px;border:0;border-radius:0;background:#fff;box-shadow:0 6px 18px rgb(0 18 28/.28)}
+body.enterprise-ui #workspaceSidebar #comparisonMenu .ds-menu-inner>button,body.enterprise-ui #workspaceSidebar #comparisonMenu .sb-recent-item{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;margin:0;padding:7px 10px;border:0;border-radius:7px;background:transparent;box-shadow:none;color:#193a50;font:500 12.5px/1.3 Inter,"Segoe UI",Arial,sans-serif;text-align:left;cursor:pointer;transition:background-color .15s ease}
+body.enterprise-ui #workspaceSidebar #comparisonMenu .ds-menu-inner>button[hidden]{display:none}
+body.enterprise-ui #workspaceSidebar #comparisonMenu .ds-menu-inner>button:hover:not(:disabled),body.enterprise-ui #workspaceSidebar #comparisonMenu .ds-menu-inner>button:focus-visible,body.enterprise-ui #workspaceSidebar #comparisonMenu .sb-recent-item:hover,body.enterprise-ui #workspaceSidebar #comparisonMenu .sb-recent-item:focus-visible{background:#f1f6f8;color:#002b40;outline:0}
+body.enterprise-ui #workspaceSidebar #comparisonMenu .sb-recent{margin:4px -6px 0;padding:4px 6px 0;border-top:1px solid #e3eaee}
+body.enterprise-ui #workspaceSidebar #comparisonMenu .sb-recent[hidden]{display:none}
+body.enterprise-ui #workspaceSidebar #comparisonMenu .sb-recent-head{margin:4px 10px 2px;color:#5b7182;font-size:11px}
+body.enterprise-ui #workspaceSidebar #comparisonMenu .sb-recent-item{font-weight:400}
+body.enterprise-ui #workspaceSidebar #comparisonMenu .sb-recent-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.enterprise-ui #workspaceSidebar #comparisonMenu .sb-recent-item small{flex:none;margin-left:auto;padding:2px 7px;border-radius:999px;background:#eef2f5;color:#5b7182;font-size:11px;font-variant-numeric:tabular-nums}
+body.enterprise-ui #workspaceSidebar .ds-side-subitem{justify-content:flex-start;border-radius:7px;font-size:12.5px;transition:background-color .15s ease}
+body.enterprise-ui #workspaceSidebar .ds-side-subitem:not(.is-child){min-height:34px;padding:7px 10px}
+body.enterprise-ui #workspaceSidebar .ds-side-subitem:hover,body.enterprise-ui #workspaceSidebar .ds-side-subitem:focus-visible{background:#f1f6f8}
+/* Top-level projects: the status dot sits before the name (subprojects keep theirs on the guide line). */
+body.enterprise-ui #workspaceSidebar .ds-side-subitem:not(.is-child)>.ds-side-dot{position:static;flex:none;order:-1;margin:0;box-shadow:none}
+body.enterprise-ui #workspaceSidebar .ds-side-subitem>small{margin-left:auto;font-size:10.5px}
+body.enterprise-ui #workspaceSidebar .sb-menu-foot{display:flex;gap:6px;margin:6px -6px -6px;padding:6px;border-top:1px solid #e3eaee}
+body.enterprise-ui #workspaceSidebar .sb-menu-foot button{display:inline-flex;flex:1;align-items:center;justify-content:center;gap:6px;height:30px;min-height:0;margin:0;padding:0 8px;border:0;border-radius:7px;background:transparent;box-shadow:none;color:#007b99;font:500 12px/1 Inter,"Segoe UI",Arial,sans-serif;cursor:pointer;transition:background-color .15s ease}
+body.enterprise-ui #workspaceSidebar .sb-menu-foot .sb-foot-new{background:#f1f6f8}
+body.enterprise-ui #workspaceSidebar .sb-menu-foot button:hover{background:#e6f0f4}
+body.enterprise-ui #workspaceSidebar .sb-menu-foot button:focus-visible{outline:2px solid #00a6ca;outline-offset:1px}
+body.enterprise-ui #workspaceSidebar .sb-menu-foot svg.lucide{width:14px;height:14px}
+
+/* Collapsed flyout: the stages on white. */
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-menu-stages{margin:4px -7px -7px;padding:6px 7px 7px;border-top:1px solid #e3eaee}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-menu-stages::before{background:#d7e3e9}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-stage button{color:#8a9ba8}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-stage button:hover:not(:disabled){background:#f1f6f8;color:#002b40}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-mark{border-color:#cfdbe2;background:#fff;color:#8a9ba8}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-stage.is-done button{color:#3e5a6d}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-stage.is-done .sb-mark{border-color:#e3f1ea;background:#e3f1ea;color:#2f855a}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-stage.is-current button{color:#002b40}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-stage.is-current .sb-mark{border-color:#007b99;color:#007b99}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-stage.is-current .sb-note{color:#007b99}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-stage.is-failed .sb-mark,body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-stage.is-failed .sb-note{border-color:#b8433a;color:#b8433a}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #comparisonMenu .sb-stage.is-here button{background:#eef5f8;box-shadow:inset 2px 0 0 #007b99}
+
+/* Motion. Dropdowns: 300ms, the card's height plus its content's fade and short slide. */
+@keyframes sb-drop-open{from{grid-template-rows:0fr;opacity:0;margin-top:var(--sb-pull,0px);margin-bottom:0;padding-top:0;padding-bottom:0}to{grid-template-rows:1fr;opacity:1}}
+@keyframes sb-drop-close{from{grid-template-rows:1fr;opacity:1}to{grid-template-rows:0fr;opacity:0;margin-top:var(--sb-pull,0px);margin-bottom:0;padding-top:0;padding-bottom:0}}
+@keyframes sb-drop-content-open{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes sb-drop-content-close{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-6px)}}
+body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar #comparisonMenu:not([hidden]),body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar .ds-side-submenu:not([hidden]){display:grid;grid-template-rows:1fr;contain:layout paint;animation:sb-drop-open .3s cubic-bezier(.22,1,.36,1)}
+body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar #comparisonMenu:not([hidden])>.ds-menu-inner,body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar .ds-side-submenu:not([hidden])>.ds-menu-inner{animation:sb-drop-content-open .3s cubic-bezier(.22,1,.36,1)}
+body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar #comparisonMenu.is-closing,body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar .ds-side-submenu.is-closing{animation:sb-drop-close .24s cubic-bezier(.4,0,.6,1) forwards}
+body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar #comparisonMenu.is-closing>.ds-menu-inner,body.enterprise-ui:not(.sidebar-collapsed) #workspaceSidebar .ds-side-submenu.is-closing>.ds-menu-inner{animation:sb-drop-content-close .24s cubic-bezier(.4,0,.6,1) forwards}
+/* Collapsed flyout: fades in with a short slide from the rail. */
+@keyframes sb-fly-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+body.enterprise-ui.sidebar-collapsed #comparisonMenu:not([hidden]){animation:sb-fly-in .2s cubic-bezier(.22,1,.36,1)}
+/* Collapse and expand: the sidebar's width and the page's slide share one duration and curve. The page no longer
+   animates its margin (enterprise.js slides it with a transform instead). */
+body.enterprise-ui #workspaceSidebar{transition:width .32s cubic-bezier(.22,1,.36,1)}
+body.enterprise-ui #mainWorkspace{transition:none}
+html.sb-sliding body{overflow-x:clip}
+@media (prefers-reduced-motion:reduce){
+ body.enterprise-ui #workspaceSidebar,body.enterprise-ui #workspaceSidebar *,body.enterprise-ui #comparisonMenu,body.enterprise-ui #workspaceSidebar #comparisonMenu *{animation:none!important;transition:none!important}
+}
+html.calm-motion body.enterprise-ui #workspaceSidebar #comparisonMenu,html.calm-motion body.enterprise-ui #workspaceSidebar .ds-side-submenu,html.calm-motion body.enterprise-ui #workspaceSidebar #comparisonMenu>.ds-menu-inner,html.calm-motion body.enterprise-ui #workspaceSidebar .ds-side-submenu>.ds-menu-inner{animation:none!important}
+
+/* Results: "Differences by column" is now the only panel in its grid (the chart moved below), so it takes the full
+   width instead of a narrow first column beside an empty one, which squeezed its table out of the box. */
+body.enterprise-ui #results .results-grid:has(>:only-child){grid-template-columns:minmax(0,1fr)}
+
+/* Collapsed sidebar: the stage dots drop out of the Compare files icon, stay a few seconds, then rise back into it
+   one after another; the space they used closes and the icon pulses once as they land. */
+body.enterprise-ui #workspaceSidebar .sb-dots-wrap{display:none}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots-wrap{display:block;height:0;transition:height .42s cubic-bezier(.65,0,.35,1) .34s}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots-wrap.is-shown{height:72px;transition-delay:0s}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots-wrap:not(.is-shown) .sb-dots{pointer-events:none}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots::before{transition:opacity .3s ease}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots-wrap:not(.is-shown) .sb-dots::before{opacity:0}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots-wrap.is-shown .sb-dots::before{transition-delay:.2s}
+/* Each dot travels from the icon's centre to its place: farther for each dot down the track. */
+#workspaceSidebar .sb-dots-wrap .sb-dots>span{transform:translateY(calc(-30px - var(--i,0)*16px)) scale(.25);opacity:0;transition:transform .5s cubic-bezier(.65,0,.35,1) calc(var(--i,0)*60ms),opacity .3s ease calc(var(--i,0)*60ms + 200ms),background-color .2s ease,border-color .2s ease}
+#workspaceSidebar .sb-dots-wrap.is-shown .sb-dots>span{transform:none;opacity:1;transition:transform .5s cubic-bezier(.34,1.45,.64,1) calc(var(--i,0)*60ms),opacity .16s ease calc(var(--i,0)*60ms),background-color .2s ease,border-color .2s ease}
+@keyframes sb-absorb{0%{transform:scale(1)}40%{transform:scale(1.16)}100%{transform:scale(1)}}
+body.enterprise-ui.sidebar-collapsed #workspaceSidebar #navNew.sb-absorb .side-icon{animation:sb-absorb .42s cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots-wrap,#workspaceSidebar .sb-dots-wrap .sb-dots>span{transition:none!important}body.enterprise-ui.sidebar-collapsed #workspaceSidebar #navNew.sb-absorb .side-icon{animation:none}}
+html.calm-motion body.enterprise-ui.sidebar-collapsed #workspaceSidebar .sb-dots-wrap,html.calm-motion #workspaceSidebar .sb-dots-wrap .sb-dots>span{transition:none!important}
+html.calm-motion body.enterprise-ui.sidebar-collapsed #workspaceSidebar #navNew.sb-absorb .side-icon{animation:none}
